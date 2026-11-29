@@ -1,10 +1,12 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject StudioStateService StudioState
+@inject ExportService ExportService
 @inject AutosaveService AutosaveService
 @inject NavigationManager Navigation
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 
 <MudThemeProvider IsDarkMode="true" Theme="StudioTheme.RetroDark" />
 <MudPopoverProvider />
@@ -14,7 +16,7 @@
 <MudLayout Class="h-screen w-screen overflow-hidden bg-[#111111]">
     @* Top Toolbar *@
     <MudAppBar Elevation="0" Dense="true" Class="px-4">
-        @if (!IsGalleryRoute)
+        @if (!IsGalleryRoute && StudioState.QuickPaintEnabled)
         {
             <MudTooltip Text="@(StudioState.ToolRailExpanded ? "Collapse tool labels" : "Expand tool labels")">
                 <MudIconButton Icon="@Icons.Material.Filled.Menu"
@@ -26,7 +28,7 @@
             </MudTooltip>
         }
 
-        <div class="@(IsGalleryRoute ? "flex items-center gap-2.5" : "ml-2 flex items-center gap-2.5")">
+        <div class="@(IsGalleryRoute || !StudioState.QuickPaintEnabled ? "flex items-center gap-2.5" : "ml-2 flex items-center gap-2.5")">
             <div class="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#3e3e3e] bg-[#262626] font-mono text-xs font-semibold text-[#e5a030]">
                 P#
             </div>
@@ -43,23 +45,29 @@
                     <span class="h-1.5 w-1.5 rounded-full bg-[#e5a030]" title="Unsaved changes"></span>
                 }
                 <span class="text-[#5a5752]">|</span>
-                <span class="font-mono text-[11px] text-[#96928b]">@StudioState.CanvasWidth&times;@StudioState.CanvasHeight</span>
-                <span class="text-[#5a5752]">|</span>
                 <span class="font-mono text-[11px] text-[#96928b]">@StudioState.Fps FPS</span>
             </div>
         }
 
         <MudSpacer />
 
-        @* Navigation (Phase 4: re-enable Gallery link once auth exists) *@
+        @* Navigation: Convert vs Editor (Phase 4: re-enable Gallery link once auth exists) *@
         <div class="flex items-center gap-1.5">
-            <MudButton Variant="@(!IsGalleryRoute ? Variant.Outlined : Variant.Text)"
+            <MudButton Variant="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Convert ? Variant.Outlined : Variant.Text)"
                        Color="Color.Inherit"
                        Size="Size.Small"
-                       StartIcon="@Icons.Material.Outlined.Brush"
-                       Class="@(!IsGalleryRoute ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]")"
-                       Href="/studio">
-                Studio
+                       StartIcon="@Icons.Material.Outlined.AutoFixHigh"
+                       Class="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Convert ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]")"
+                       OnClick="() => SwitchWorkspaceMode(WorkspaceMode.Convert)">
+                Convert
+            </MudButton>
+            <MudButton Variant="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Editor ? Variant.Outlined : Variant.Text)"
+                       Color="Color.Inherit"
+                       Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.Edit"
+                       Class="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Editor ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]")"
+                       OnClick="() => SwitchWorkspaceMode(WorkspaceMode.Editor)">
+                Editor
             </MudButton>
         </div>
 
@@ -86,13 +94,56 @@
                     Save
                 </MudButton>
 
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           Size="Size.Small"
-                           StartIcon="@Icons.Material.Outlined.IosShare"
-                           OnClick="HandleExportAsync">
-                    Export
-                </MudButton>
+                <div class="flex items-center">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Outlined.Download"
+                               Disabled="@(!HasExportableContent)"
+                               Style="border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important;"
+                               OnClick="QuickExportPngAsync">
+                        Export PNG
+                    </MudButton>
+
+                    <MudMenu AnchorOrigin="Origin.BottomRight"
+                             TransformOrigin="Origin.TopRight"
+                             Disabled="@(!HasExportableContent)">
+                        <ActivatorContent>
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       Disabled="@(!HasExportableContent)"
+                                       aria-label="More export options"
+                                       Style="min-width: 28px !important; padding: 0 6px !important; border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; border-left: 1px solid rgba(20, 17, 11, 0.25) !important;">
+                                <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" />
+                            </MudButton>
+                        </ActivatorContent>
+                        <ChildContent>
+                            <MudMenuItem Icon="@Icons.Material.Outlined.Image" OnClick="QuickExportPngAsync">
+                                Download PNG
+                            </MudMenuItem>
+                            <MudMenuItem Icon="@Icons.Material.Outlined.Gif" OnClick="QuickExportGifAsync">
+                                Download GIF
+                            </MudMenuItem>
+                            <MudMenuItem Icon="@Icons.Material.Outlined.ViewWeek" OnClick="QuickExportSpritesheetAsync">
+                                Download Spritesheet
+                            </MudMenuItem>
+                            <MudMenuItem Icon="@Icons.Material.Outlined.DataObject" OnClick="QuickExportJsonAsync">
+                                Download JSON
+                            </MudMenuItem>
+                            @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
+                            {
+                                <MudMenuItem Icon="@Icons.Material.Outlined.ContentCopy" OnClick="QuickCopyAsciiTextAsync">
+                                    Copy ASCII text
+                                </MudMenuItem>
+                            }
+                            <MudDivider />
+                            <MudMenuItem Icon="@Icons.Material.Outlined.Tune" OnClick="OpenExportDialogAsync">
+                                More...
+                            </MudMenuItem>
+                        </ChildContent>
+                    </MudMenu>
+                </div>
             </div>
         }
     </MudAppBar>
@@ -109,15 +160,13 @@
             <footer class="flex h-7 shrink-0 items-center justify-between border-t border-[#2d2d2d] bg-[#1b1b1b] px-4 text-[11px] text-[#96928b]">
                 <div class="flex items-center gap-4">
                     <span>Canvas <span class="font-mono text-[#eae6df]">@StudioState.CanvasWidth&times;@StudioState.CanvasHeight @sizeUnit</span></span>
-                    <span class="hidden sm:inline">Tool <span class="font-mono text-[#eae6df]">@FormatToolName(StudioState.ActiveTool)</span></span>
-                    <span class="hidden md:inline">Frames <span class="font-mono text-[#eae6df]">@StudioState.Frames.Count</span></span>
-                    @if (StudioState.CurrentProjectMode == ProjectMode.PixelArt)
+                    @if (StudioState.QuickPaintEnabled)
                     {
-                        <span>Grid <span class="font-mono text-[#eae6df]">@(StudioState.ShowGrid ? "On" : "Off")</span></span>
+                        <span class="hidden sm:inline">Tool <span class="font-mono text-[#eae6df]">@FormatToolName(StudioState.ActiveTool)</span></span>
                     }
+                    <span class="hidden md:inline">Frames <span class="font-mono text-[#eae6df]">@StudioState.Frames.Count</span></span>
                 </div>
                 <div class="flex items-center gap-4">
-                    <span>Zoom <span class="font-mono text-[#eae6df]">@StudioState.ZoomPercent%</span></span>
                     <span class="@(AutosaveService.IsAutosaving || StudioState.HasUnsavedChanges ? "text-[#e5a030]" : "text-[#96928b]")">
                         @GetStatusLabel()
                     </span>
@@ -138,6 +187,11 @@
         Navigation.ToBaseRelativePath(Navigation.Uri)
             .StartsWith("gallery", StringComparison.OrdinalIgnoreCase);
 
+    private bool HasExportableContent =>
+        StudioState.Frames.Count > 0 ||
+        (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is not null) ||
+        (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is not null);
+
     protected override void OnInitialized()
     {
         StudioState.OnChange += HandleStateChanged;
@@ -145,11 +199,20 @@
         Navigation.LocationChanged += HandleLocationChanged;
     }
 
+    private void SwitchWorkspaceMode(WorkspaceMode mode)
+    {
+        StudioState.SetWorkspaceMode(mode);
+        if (IsGalleryRoute)
+        {
+            Navigation.NavigateTo("/studio");
+        }
+    }
+
     private Task HandleNewProjectAsync() => StudioState.RequestNewProjectAsync();
 
     private Task HandleSaveAsync() => StudioState.RequestSaveAsync();
 
-    private async Task HandleExportAsync()
+    private async Task OpenExportDialogAsync()
     {
         var options = new DialogOptions
         {
@@ -158,6 +221,167 @@
             FullWidth = true
         };
         await DialogService.ShowAsync<ExportDialog>("Export", options);
+    }
+
+    private string GetSafeBaseFileName()
+    {
+        var baseName = Path.GetFileNameWithoutExtension(StudioState.ProjectName);
+        return string.IsNullOrWhiteSpace(baseName) ? "pixcii-art" : baseName;
+    }
+
+    private IReadOnlyList<ArtFrame> ResolveExportFrames()
+    {
+        if (StudioState.Frames.Count > 0)
+        {
+            return StudioState.Frames;
+        }
+
+        var durationMs = Math.Max(40, 1000 / StudioState.Fps);
+        if (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is { } ascii)
+        {
+            return [FrameSerialization.ToArtFrame(ascii, 0, durationMs)];
+        }
+        if (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is { } pixel)
+        {
+            return [FrameSerialization.ToPixelArtFrame(pixel.HexGrid, 0, durationMs)];
+        }
+        return [];
+    }
+
+    private async Task QuickExportPngAsync()
+    {
+        var frames = ResolveExportFrames();
+        if (frames.Count == 0) return;
+
+        var activeIdx = StudioState.ActiveFrameIndex >= 0
+            ? Math.Clamp(StudioState.ActiveFrameIndex, 0, frames.Count - 1)
+            : 0;
+        var frame = frames[activeIdx];
+        var baseName = GetSafeBaseFileName();
+
+        try
+        {
+            if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
+            {
+                var parsed = FrameSerialization.DeserializeAscii(
+                    frame.AsciiContent,
+                    MediaConversionService.BuildAsciiTextAndHtml);
+                if (parsed is null) return;
+
+                var total = parsed.Rows * parsed.Columns;
+                var glyphs = new string[total];
+                var colors = new string[total];
+                var idx = 0;
+                for (var r = 0; r < parsed.Rows; r++)
+                {
+                    for (var c = 0; c < parsed.Columns; c++)
+                    {
+                        var cell = parsed.Grid[r, c];
+                        glyphs[idx] = cell.Glyph.ToString();
+                        colors[idx] = cell.HexColor;
+                        idx++;
+                    }
+                }
+
+                var ok = await JS.InvokeAsync<bool>("pixciiCanvas.exportAsciiPngDirect", new
+                {
+                    cols = parsed.Columns,
+                    rows = parsed.Rows,
+                    glyphs,
+                    colors,
+                    fontFamily = "'JetBrains Mono', ui-monospace, monospace",
+                    fontSizePx = 16,
+                    backgroundHex = parsed.LightBackground ? "#F5F2EB" : "#141414"
+                }, $"{baseName}.png");
+
+                if (ok)
+                {
+                    Snackbar.Add($"Downloaded {baseName}.png", Severity.Success);
+                }
+                return;
+            }
+
+            var bytes = await Task.Run(() =>
+                ExportService.ExportFramePngAsync(frame, StudioState.CurrentProjectMode, pixelScale: 4, backgroundHex: null));
+            await JS.InvokeVoidAsync("pixciiDownload.saveBytes", $"{baseName}.png", "image/png", bytes);
+            Snackbar.Add($"Downloaded {baseName}.png", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"PNG export failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task QuickExportGifAsync()
+    {
+        var frames = ResolveExportFrames();
+        if (frames.Count == 0) return;
+
+        try
+        {
+            var baseName = GetSafeBaseFileName();
+            var bytes = await Task.Run(() =>
+                ExportService.ExportAnimatedGifAsync(frames, StudioState.CurrentProjectMode, StudioState.Fps, pixelScale: 4));
+            await JS.InvokeVoidAsync("pixciiDownload.saveBytes", $"{baseName}.gif", "image/gif", bytes);
+            Snackbar.Add($"Downloaded {baseName}.gif", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"GIF export failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task QuickExportSpritesheetAsync()
+    {
+        var frames = ResolveExportFrames();
+        if (frames.Count == 0) return;
+
+        try
+        {
+            var baseName = GetSafeBaseFileName();
+            var result = await Task.Run(() =>
+                ExportService.ExportSpritesheetAsync(frames, StudioState.CurrentProjectMode, pixelScale: 1, backgroundHex: null));
+            await JS.InvokeVoidAsync("pixciiDownload.saveBytes", $"{baseName}-sheet.png", "image/png", result.PngBytes);
+            Snackbar.Add($"Downloaded {baseName}-sheet.png", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Spritesheet export failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task QuickExportJsonAsync()
+    {
+        var frames = ResolveExportFrames();
+        if (frames.Count == 0) return;
+
+        try
+        {
+            var baseName = GetSafeBaseFileName();
+            var json = ExportService.GenerateJsonFrameData(frames, StudioState.CurrentProjectMode, StudioState.Fps, baseName);
+            await JS.InvokeVoidAsync("pixciiDownload.saveText", $"{baseName}.json", "application/json;charset=utf-8", json);
+            Snackbar.Add($"Downloaded {baseName}.json", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"JSON export failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task QuickCopyAsciiTextAsync()
+    {
+        if (StudioState.CurrentAscii is not { } ascii) return;
+        try
+        {
+            var copied = await JS.InvokeAsync<bool>("pixciiDownload.copyText", ascii.PlainText);
+            Snackbar.Add(
+                copied ? "Copied text to clipboard." : "Clipboard copy failed in this browser context.",
+                copied ? Severity.Success : Severity.Warning);
+        }
+        catch
+        {
+            Snackbar.Add("Clipboard copy failed in this browser context.", Severity.Warning);
+        }
     }
 
     private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)

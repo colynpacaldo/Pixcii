@@ -48,18 +48,6 @@
                 </div>
             </MudTooltip>
         }
-
-        <MudTooltip Text="@(StudioState.ShowGrid ? "Hide pixel grid" : "Show pixel grid")" Placement="Placement.Right">
-            <button type="button"
-                    @onclick="() => StudioState.ToggleGrid()"
-                    class="@(StudioState.ShowGrid ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "border-transparent text-[#96928b] hover:bg-[#262626]") px-btn flex h-8 items-center justify-center gap-2 border px-2 text-xs cursor-pointer">
-                <MudIcon Icon="@Icons.Material.Outlined.GridOn" Size="Size.Small" />
-                @if (StudioState.ToolRailExpanded)
-                {
-                    <span>Grid</span>
-                }
-            </button>
-        </MudTooltip>
     </div>
 </aside>
 

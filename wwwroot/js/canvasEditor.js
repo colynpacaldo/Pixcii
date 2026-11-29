@@ -632,6 +632,12 @@ window.pixciiCanvas = (() => {
                     resolve(true);
                 }, "image/png");
             });
+        },
+
+        exportAsciiPngDirect: function (opts, fileName) {
+            const tempCanvas = document.createElement("canvas");
+            this.renderAsciiExportPreview(tempCanvas, opts);
+            return this.exportAsciiPng(tempCanvas, fileName);
         }
     };
 })();

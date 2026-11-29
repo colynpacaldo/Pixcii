@@ -11,19 +11,29 @@
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
-<PageTitle>Pixcii — Studio</PageTitle>
+<PageTitle>@(StudioState.ActiveWorkspaceMode == WorkspaceMode.Editor ? "Pixcii — Editor" : "Pixcii — Convert")</PageTitle>
 
 <div class="flex h-full w-full min-w-0 flex-col gap-3 overflow-hidden bg-[#111111] p-3 lg:flex-row">
-    <StudioToolbar />
-    <StudioInspector />
+    @if (StudioState.QuickPaintEnabled)
+    {
+        <StudioToolbar />
+    }
+
+    @if (StudioState.ActiveWorkspaceMode == WorkspaceMode.Convert)
+    {
+        <StudioInspector />
+    }
 
     <div class="flex min-w-0 flex-1 flex-col gap-3 overflow-hidden">
         <StudioStage />
 
-        <AnimationTimeline Mode="StudioState.CurrentProjectMode"
-                           HasCanvasContent="HasActiveCanvas"
-                           OnCaptureCurrentCanvas="CaptureCurrentCanvasAsFrame"
-                           OnGenerateFx="GenerateInstantFxAsync" />
+        @if (StudioState.ActiveWorkspaceMode == WorkspaceMode.Editor || StudioState.Frames.Count > 0)
+        {
+            <AnimationTimeline Mode="StudioState.CurrentProjectMode"
+                               HasCanvasContent="HasActiveCanvas"
+                               OnCaptureCurrentCanvas="CaptureCurrentCanvasAsFrame"
+                               OnGenerateFx="GenerateInstantFxAsync" />
+        }
     </div>
 </div>
 
@@ -50,7 +60,6 @@
         {
             StudioState.ResetForNewProject();
             Conversion.ResetForNewProject();
-            await Conversion.LoadSampleImageAsync();
         }
     }
 
@@ -110,11 +119,11 @@
         }
     }
 
-    private async Task ResetWorkspaceToFreshSampleAsync()
+    private Task ResetWorkspaceToFreshSampleAsync()
     {
         StudioState.ResetForNewProject();
         Conversion.ResetForNewProject();
-        await Conversion.LoadSampleImageAsync();
+        return Task.CompletedTask;
     }
 
     private async Task LoadSavedProjectAsync(Guid projectId)

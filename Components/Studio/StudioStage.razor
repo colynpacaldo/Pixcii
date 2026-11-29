@@ -14,19 +14,6 @@
                 @(StudioState.CurrentProjectMode == ProjectMode.Ascii ? "ASCII stage" : "Pixel art stage")
             </span>
 
-            @if (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is { } ascii)
-            {
-                <span class="px-tag border border-[#2d2d2d] bg-[#212121] px-2 py-0.5 font-mono text-[11px] text-[#96928b]">
-                    @ascii.Columns&times;@ascii.Rows chars
-                </span>
-            }
-            else if (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is { } pixel)
-            {
-                <span class="px-tag border border-[#2d2d2d] bg-[#212121] px-2 py-0.5 font-mono text-[11px] text-[#96928b]">
-                    @pixel.Width&times;@pixel.Height px
-                </span>
-            }
-
             @if (Conversion.IsConverting)
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
@@ -34,6 +21,23 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
+            @if (HasActiveCanvas && !StudioState.QuickPaintEnabled && !string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl))
+            {
+                <div class="px-well flex h-8 items-center gap-0.5 p-0.5 text-xs">
+                    @foreach (var mode in _compareModes)
+                    {
+                        var active = _viewMode == mode.Mode;
+                        <button type="button"
+                                @onclick="() => _viewMode = mode.Mode"
+                                class="@(active ? "bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]") px-control h-7 rounded-[4px] px-2 text-[11px] font-medium transition-colors duration-150 cursor-pointer">
+                            @mode.Label
+                        </button>
+                    }
+                </div>
+
+                <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
+            }
+
             <MudSwitch T="bool"
                        Value="StudioState.QuickPaintEnabled"
                        ValueChanged="OnQuickPaintToggled"
@@ -81,7 +85,7 @@
         </div>
     </div>
 
-    @* Canvas Edit Sub-Toolbar *@
+    @* Canvas Edit Sub-Toolbar (Touch-up controls when Edit canvas is on) *@
     @if (StudioState.QuickPaintEnabled)
     {
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2d2d2d] bg-[#212121] px-4 py-2">
@@ -108,15 +112,10 @@
                         }
                     </div>
                 }
-
-                <div class="flex items-center gap-2">
-                    <input type="color"
-                           value="@StudioState.PrimaryColor"
-                           @oninput="OnPaintColorInput"
-                           title="Pick ink color"
-                           class="px-control h-8 w-8 cursor-pointer rounded-[4px] border border-[#3e3e3e] bg-[#181818] p-0.5" />
-                    <span class="font-mono text-[11px] text-[#96928b]">@StudioState.PrimaryColor</span>
-                </div>
+                else
+                {
+                    <span class="text-[11px] text-[#96928b]">Pick ink color or tool from the left rail</span>
+                }
             </div>
 
             <div class="flex items-center gap-2">
@@ -150,7 +149,7 @@
         </div>
     }
 
-    @* HTML5 <canvas> Viewport *@
+    @* Viewport: Empty State, Compare Views, or HTML5 <canvas> *@
     <div class="pixcii-checkerboard flex flex-1 overflow-auto p-6">
         @if (HasActiveCanvas)
         {
@@ -161,27 +160,141 @@
                 : isAscii
                     ? "bg-[#141414] p-4"
                     : "pixcii-checkerboard";
-            <div class="@wrapperClass relative m-auto shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e]">
-                <canvas @ref="_canvasRef" class="block touch-none select-none"></canvas>
-            </div>
+
+            var effectiveView = StudioState.QuickPaintEnabled || string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl)
+                ? StageViewMode.Result
+                : _viewMode;
+
+            @if (effectiveView == StageViewMode.SideBySide)
+            {
+                <div class="m-auto flex flex-wrap items-center justify-center gap-6">
+                    <div class="flex flex-col items-center gap-1.5">
+                        <span class="font-mono text-[11px] text-[#96928b]">Original</span>
+                        <div class="overflow-hidden rounded-[6px] border border-[#3e3e3e] bg-[#141414] p-2">
+                            <img src="@Conversion.SourcePreviewDataUrl"
+                                 alt="Original source image"
+                                 class="max-h-[420px] max-w-[420px] object-contain" />
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col items-center gap-1.5">
+                        <span class="font-mono text-[11px] text-[#96928b]">@(isAscii ? "ASCII result" : "Pixel result")</span>
+                        <div class="@wrapperClass relative shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e]">
+                            <canvas @ref="_canvasRef" class="block touch-none select-none"></canvas>
+                        </div>
+                    </div>
+                </div>
+            }
+            else if (effectiveView == StageViewMode.Slider)
+            {
+                <div class="@wrapperClass relative m-auto shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e] select-none">
+                    <canvas @ref="_canvasRef" class="block touch-none select-none"></canvas>
+
+                    <img src="@Conversion.SourcePreviewDataUrl"
+                         alt="Original source image"
+                         class="pointer-events-none absolute inset-0 h-full w-full object-fill select-none"
+                         style="@($"clip-path: inset(0 {100 - _compareSplitPercent}% 0 0);")" />
+
+                    <div class="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-[#e5a030]"
+                         style="@($"left: {_compareSplitPercent}%;")">
+                        <div class="absolute top-1/2 left-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#14110b] bg-[#e5a030] font-mono text-[11px] font-bold text-[#14110b]">
+                            &#8596;
+                        </div>
+                    </div>
+
+                    <span class="pointer-events-none absolute top-2 left-2 z-10 rounded-[2px] bg-[#141414]/85 px-1.5 py-0.5 font-mono text-[10px] text-[#eae6df]">
+                        Original
+                    </span>
+                    <span class="pointer-events-none absolute top-2 right-2 z-10 rounded-[2px] bg-[#141414]/85 px-1.5 py-0.5 font-mono text-[10px] text-[#e5a030]">
+                        Result
+                    </span>
+
+                    <input type="range"
+                           min="0"
+                           max="100"
+                           @bind="_compareSplitPercent"
+                           @bind:event="oninput"
+                           aria-label="Compare original and converted result"
+                           class="absolute inset-0 z-20 h-full w-full cursor-ew-resize opacity-0" />
+                </div>
+            }
+            else
+            {
+                <div class="@wrapperClass relative m-auto shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e]">
+                    <canvas @ref="_canvasRef" class="block touch-none select-none"></canvas>
+                </div>
+            }
         }
         else
         {
-            <div class="px-well m-auto border-dashed px-8 py-10 text-center text-xs text-[#96928b]">
-                Upload an image or click Load sample in the left panel
+            <div @ref="_emptyDropZoneRef"
+                 class="px-well m-auto flex max-w-md flex-col items-center gap-4 border-2 border-dashed border-[#3e3e3e] bg-[#181818]/90 px-10 py-10 text-center transition-colors duration-150">
+                <div class="flex h-12 w-12 items-center justify-center rounded-[8px] border border-[#3e3e3e] bg-[#222222] text-[#e5a030]">
+                    <MudIcon Icon="@Icons.Material.Outlined.AddPhotoAlternate" Size="Size.Medium" />
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                    <div class="text-sm font-semibold text-[#eae6df]">Drop an image here to convert</div>
+                    <p class="m-0 text-xs text-[#96928b]">
+                        Supports PNG, JPG, or WebP up to 5 MB. Paste with Ctrl+V or enter a URL in the Source tab.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-2.5">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.AutoAwesome"
+                               OnClick="TrySampleAsync">
+                        Try a sample
+                    </MudButton>
+
+                    <MudFileUpload T="IBrowserFile"
+                                   Accept=".png,.jpg,.jpeg,.webp"
+                                   MaximumFileCount="1"
+                                   FilesChanged="OnEmptyUploadAsync">
+                        <CustomContent Context="fileUpload">
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Default"
+                                       StartIcon="@Icons.Material.Outlined.UploadFile"
+                                       OnClick="@fileUpload.OpenFilePickerAsync">
+                                Upload image
+                            </MudButton>
+                        </CustomContent>
+                    </MudFileUpload>
+                </div>
             </div>
         }
     </div>
 </section>
 
 @code {
+    private enum StageViewMode { SideBySide, Slider, Result }
+
+    private const long MaxUploadSizeBytes = 5 * 1024 * 1024;
     private static readonly char[] _quickAsciiGlyphs = ['@', '#', '%', '*', '+', '=', '-', ':', '.', ' '];
 
+    private static readonly (StageViewMode Mode, string Label)[] _compareModes =
+    [
+        (StageViewMode.SideBySide, "Side-by-side"),
+        (StageViewMode.Slider, "Compare"),
+        (StageViewMode.Result, "Result")
+    ];
+
     private ElementReference _canvasRef;
+    private ElementReference _emptyDropZoneRef;
     private DotNetObjectReference<StudioStage>? _dotNetRef;
     private int _asciiFontSizePx = 11;
+    private int _compareSplitPercent = 50;
+    private StageViewMode _viewMode = StageViewMode.SideBySide;
+    private StageViewMode? _lastRenderedViewMode;
     private long _lastSyncedRevision = -1;
     private bool _canvasMounted;
+    private bool _emptyDropAttached;
+
+    private StageViewMode GetEffectiveViewMode() =>
+        StudioState.QuickPaintEnabled || string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl)
+            ? StageViewMode.Result
+            : _viewMode;
 
     private bool HasActiveCanvas =>
         (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is not null) ||
@@ -196,18 +309,43 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        _dotNetRef ??= DotNetObjectReference.Create(this);
+
         if (!HasActiveCanvas)
         {
             if (_canvasMounted)
             {
                 _canvasMounted = false;
                 _lastSyncedRevision = -1;
+                _lastRenderedViewMode = null;
+            }
+
+            if (!_emptyDropAttached)
+            {
+                try
+                {
+                    await JS.InvokeVoidAsync("pixciiInput.attach", _emptyDropZoneRef, _dotNetRef, false);
+                    _emptyDropAttached = true;
+                }
+                catch (JSDisconnectedException)
+                {
+                }
+                catch (TaskCanceledException)
+                {
+                }
             }
             return;
         }
 
-        _dotNetRef ??= DotNetObjectReference.Create(this);
-        var includeGridData = !_canvasMounted || _lastSyncedRevision != StudioState.CanvasRevision;
+        if (_emptyDropAttached)
+        {
+            _emptyDropAttached = false;
+        }
+
+        var effectiveView = GetEffectiveViewMode();
+        var includeGridData = !_canvasMounted
+            || _lastSyncedRevision != StudioState.CanvasRevision
+            || _lastRenderedViewMode != effectiveView;
 
         var payload = BuildCanvasPayload(includeGridData);
         if (payload is null)
@@ -220,6 +358,7 @@
             await JS.InvokeVoidAsync("pixciiCanvas.initOrUpdate", _canvasRef, _dotNetRef, payload);
             _canvasMounted = true;
             _lastSyncedRevision = StudioState.CanvasRevision;
+            _lastRenderedViewMode = effectiveView;
         }
         catch (JSDisconnectedException)
         {
@@ -227,6 +366,26 @@
         catch (TaskCanceledException)
         {
         }
+    }
+
+    [JSInvokable]
+    public async Task OnExternalImageBytes(byte[] bytes, string fileName)
+    {
+        try
+        {
+            await Conversion.LoadUploadedImageAsync(bytes, fileName);
+            Snackbar.Add($"Loaded {fileName}.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to load image: {ex.Message}", Severity.Error);
+        }
+    }
+
+    [JSInvokable]
+    public void OnExternalImageError(string message)
+    {
+        Snackbar.Add(message, Severity.Warning);
     }
 
     [JSInvokable]
@@ -263,6 +422,34 @@
             StudioState.SetPrimaryColor(color);
             StudioState.SelectTool(StudioTool.Pencil);
             Snackbar.Add($"Picked {color}", Severity.Info);
+        }
+    }
+
+    private Task TrySampleAsync() => Conversion.LoadSampleImageAsync();
+
+    private async Task OnEmptyUploadAsync(IBrowserFile? file)
+    {
+        if (file is null)
+        {
+            return;
+        }
+
+        if (file.Size > MaxUploadSizeBytes)
+        {
+            Snackbar.Add("Image exceeds the 5 MB limit.", Severity.Warning);
+            return;
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream(MaxUploadSizeBytes);
+            await using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            await Conversion.LoadUploadedImageAsync(ms.ToArray(), file.Name);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to load image: {ex.Message}", Severity.Error);
         }
     }
 
@@ -477,19 +664,6 @@
         StudioState.SetActiveGlyph(next);
     }
 
-    private void OnPaintColorInput(ChangeEventArgs e)
-    {
-        var hex = e.Value?.ToString();
-        if (!string.IsNullOrWhiteSpace(hex))
-        {
-            StudioState.SetPrimaryColor(hex.ToUpperInvariant());
-            if (StudioState.ActiveTool == StudioTool.Eraser)
-            {
-                StudioState.SelectTool(StudioTool.Pencil);
-            }
-        }
-    }
-
     private void HandleStateChanged() => InvokeAsync(StateHasChanged);
 
     public async ValueTask DisposeAsync()
@@ -503,6 +677,20 @@
             try
             {
                 await JS.InvokeVoidAsync("pixciiCanvas.dispose", _canvasRef);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (TaskCanceledException)
+            {
+            }
+        }
+
+        if (_emptyDropAttached)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("pixciiInput.dispose", _emptyDropZoneRef);
             }
             catch (JSDisconnectedException)
             {

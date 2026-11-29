@@ -15,6 +15,7 @@ public sealed class StudioStateService(UndoService undoService)
     private readonly List<ArtFrame> _frames = [];
 
     public Guid? LoadedProjectId { get; private set; }
+    public WorkspaceMode ActiveWorkspaceMode { get; private set; } = WorkspaceMode.Convert;
     public bool QuickPaintEnabled { get; private set; }
     public bool ToolRailExpanded { get; private set; }
     public StudioTool ActiveTool { get; private set; } = StudioTool.Pencil;
@@ -60,6 +61,13 @@ public sealed class StudioStateService(UndoService undoService)
     public void SelectTool(StudioTool tool)
     {
         ActiveTool = tool;
+        NotifyStateChanged();
+    }
+
+    public void SetWorkspaceMode(WorkspaceMode mode)
+    {
+        ActiveWorkspaceMode = mode;
+        QuickPaintEnabled = mode == WorkspaceMode.Editor;
         NotifyStateChanged();
     }
 
@@ -183,6 +191,7 @@ public sealed class StudioStateService(UndoService undoService)
         ActiveAsciiGlyph = '@';
         PrimaryColor = "#E5A030";
         OnionSkinningEnabled = false;
+        ActiveWorkspaceMode = WorkspaceMode.Convert;
         QuickPaintEnabled = false;
         HasUnsavedChanges = false;
         CurrentProjectMode = ProjectMode.Ascii;

@@ -21,7 +21,8 @@ public sealed class StudioConversionService(
     private CancellationTokenSource? _debounceCts;
 
     public byte[]? SourceBytes { get; private set; }
-    public string SourceFileName { get; private set; } = "sample-synthwave.png";
+    public string? SourcePreviewDataUrl { get; private set; }
+    public string SourceFileName { get; private set; } = "No image loaded";
 
     public int AsciiWidth { get; private set; } = 64;
     public double FontAspectRatio { get; private set; } = 0.50;
@@ -83,6 +84,9 @@ public sealed class StudioConversionService(
     public void ResetForNewProject()
     {
         CancelDebounce();
+        SourceBytes = null;
+        SourcePreviewDataUrl = null;
+        SourceFileName = "No image loaded";
         AsciiWidth = 64;
         FontAspectRatio = 0.50;
         PixelGridSize = 32;
@@ -113,6 +117,7 @@ public sealed class StudioConversionService(
     {
         CancelDebounce();
         SourceBytes = sourceBytes;
+        SourcePreviewDataUrl = BuildPreviewDataUrl(sourceBytes);
         SourceFileName = sourceFileName;
         CustomRamp = string.IsNullOrWhiteSpace(characterRamp) ? AsciiRamps.Standard : characterRamp;
         RampPreset = MatchRampPreset(CustomRamp);
@@ -140,6 +145,7 @@ public sealed class StudioConversionService(
     public async Task LoadSampleImageAsync()
     {
         SourceBytes = MediaConversionService.CreateSampleArtworkPng(128);
+        SourcePreviewDataUrl = BuildPreviewDataUrl(SourceBytes);
         SourceFileName = "sample-synthwave.png";
         await RunConversionAsync(CancellationToken.None);
     }
@@ -161,6 +167,7 @@ public sealed class StudioConversionService(
         }
 
         SourceBytes = bytes;
+        SourcePreviewDataUrl = BuildPreviewDataUrl(bytes);
         SourceFileName = string.IsNullOrWhiteSpace(fileName) ? "pasted-image.png" : fileName;
         await RunConversionAsync(CancellationToken.None);
         studioState.MarkDirty();
@@ -573,6 +580,27 @@ public sealed class StudioConversionService(
         _debounceCts?.Cancel();
         _debounceCts?.Dispose();
         _debounceCts = null;
+    }
+
+    private static string? BuildPreviewDataUrl(byte[]? bytes)
+    {
+        if (bytes is null || bytes.Length == 0)
+        {
+            return null;
+        }
+
+        var mime = "image/png";
+        if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+        {
+            mime = "image/jpeg";
+        }
+        else if (bytes.Length >= 12 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F' &&
+                 bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P')
+        {
+            mime = "image/webp";
+        }
+
+        return $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
     }
 
     private void NotifyChanged() => OnChange?.Invoke();

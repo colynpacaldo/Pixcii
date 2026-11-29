@@ -77,6 +77,8 @@ window.pixciiStorage = {
 window.pixciiInput = (() => {
     const bindings = new WeakMap();
     const MAX_BYTES = 5 * 1024 * 1024;
+    let pasteTargetRef = null;
+    let globalPasteBound = false;
 
     async function sendFile(file, dotNetRef) {
         if (!file || !dotNetRef) return;
@@ -93,9 +95,35 @@ window.pixciiInput = (() => {
         }
     }
 
+    function ensureGlobalPaste() {
+        if (globalPasteBound) return;
+        globalPasteBound = true;
+        document.addEventListener("paste", (e) => {
+            if (!pasteTargetRef) return;
+            const items = e.clipboardData?.items;
+            if (!items) return;
+
+            for (const item of items) {
+                if (item.kind === "file" && item.type.startsWith("image/")) {
+                    const file = item.getAsFile();
+                    if (file) {
+                        e.preventDefault();
+                        void sendFile(file, pasteTargetRef);
+                        return;
+                    }
+                }
+            }
+        });
+    }
+
     return {
-        attach: function (dropZoneEl, dotNetRef) {
-            if (!dropZoneEl || !dotNetRef || bindings.has(dropZoneEl)) return;
+        attach: function (dropZoneEl, dotNetRef, registerPaste = true) {
+            if (!dropZoneEl || !dotNetRef) return;
+            if (registerPaste) {
+                ensureGlobalPaste();
+                pasteTargetRef = dotNetRef;
+            }
+            if (bindings.has(dropZoneEl)) return;
 
             let dragDepth = 0;
 
@@ -135,34 +163,19 @@ window.pixciiInput = (() => {
                 void sendFile(imageFile, dotNetRef);
             };
 
-            const onPaste = (e) => {
-                const items = e.clipboardData?.items;
-                if (!items) return;
-
-                for (const item of items) {
-                    if (item.kind === "file" && item.type.startsWith("image/")) {
-                        const file = item.getAsFile();
-                        if (file) {
-                            e.preventDefault();
-                            void sendFile(file, dotNetRef);
-                            return;
-                        }
-                    }
-                }
-            };
-
             dropZoneEl.addEventListener("dragenter", onDragEnter);
             dropZoneEl.addEventListener("dragover", onDragOver);
             dropZoneEl.addEventListener("dragleave", onDragLeave);
             dropZoneEl.addEventListener("drop", onDrop);
-            document.addEventListener("paste", onPaste);
 
             bindings.set(dropZoneEl, () => {
                 dropZoneEl.removeEventListener("dragenter", onDragEnter);
                 dropZoneEl.removeEventListener("dragover", onDragOver);
                 dropZoneEl.removeEventListener("dragleave", onDragLeave);
                 dropZoneEl.removeEventListener("drop", onDrop);
-                document.removeEventListener("paste", onPaste);
+                if (pasteTargetRef === dotNetRef) {
+                    pasteTargetRef = null;
+                }
             });
         },
 
