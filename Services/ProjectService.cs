@@ -85,7 +85,6 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         var project = await db.StudioProjects
             .AsNoTracking()
             .Include(p => p.ArtFrames.OrderBy(f => f.OrderIndex))
-            .Include(p => p.Reactions)
             .FirstOrDefaultAsync(p => p.Id == projectId, ct);
 
         if (project is null)
@@ -196,48 +195,10 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         return project;
     }
 
-    public async Task<Dictionary<string, int>> AddReactionAsync(
-        Guid projectId,
-        string reactionType,
-        CancellationToken ct = default)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-
-        var isPublic = await db.StudioProjects
-            .AsNoTracking()
-            .Where(p => p.Id == projectId)
-            .Select(p => p.IsPublic)
-            .FirstOrDefaultAsync(ct);
-
-        if (!isPublic)
-        {
-            throw new UnauthorizedAccessException("Reactions are only enabled for public gallery projects.");
-        }
-
-        var normalized = string.IsNullOrWhiteSpace(reactionType) ? "Art" : reactionType.Trim();
-        db.ProjectReactions.Add(new ProjectReaction
-        {
-            Id = Guid.NewGuid(),
-            StudioProjectId = projectId,
-            ReactionType = normalized,
-            CreatedAt = DateTime.UtcNow
-        });
-
-        await db.SaveChangesAsync(ct);
-
-        return await db.ProjectReactions
-            .AsNoTracking()
-            .Where(r => r.StudioProjectId == projectId)
-            .GroupBy(r => r.ReactionType)
-            .Select(g => new { Type = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Type, x => x.Count, ct);
-    }
-
     public async Task<IReadOnlyList<StudioProject>> GetPublicGalleryAsync(
         int page = 1,
         int pageSize = 24,
         ProjectMode? mode = null,
-        bool mostPopular = false,
         CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -254,15 +215,12 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
             query = query.Where(p => p.Mode == mode.Value);
         }
 
-        IOrderedQueryable<StudioProject> ordered = mostPopular
-            ? query.OrderByDescending(p => p.Reactions.Count).ThenByDescending(p => p.UpdatedAt)
-            : query.OrderByDescending(p => p.UpdatedAt);
-
-        return await ordered
+        return await query
+            .OrderByDescending(p => p.UpdatedAt)
             .Skip((safePage - 1) * safePageSize)
             .Take(safePageSize)
             .Include(p => p.ArtFrames.OrderBy(f => f.OrderIndex))
-            .Include(p => p.Reactions)
+            .Include(p => p.RemixedFrom)
             .ToListAsync(ct);
     }
 
@@ -297,7 +255,7 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
             .Skip((safePage - 1) * safePageSize)
             .Take(safePageSize)
             .Include(p => p.ArtFrames.OrderBy(f => f.OrderIndex))
-            .Include(p => p.Reactions)
+            .Include(p => p.RemixedFrom)
             .ToListAsync(ct);
     }
 

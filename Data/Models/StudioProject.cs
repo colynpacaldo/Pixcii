@@ -56,6 +56,4 @@ public class StudioProject
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     public ICollection<ArtFrame> ArtFrames { get; set; } = [];
-
-    public ICollection<ProjectReaction> Reactions { get; set; } = [];
 }

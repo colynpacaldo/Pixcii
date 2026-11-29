@@ -8,7 +8,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<StudioProject> StudioProjects => Set<StudioProject>();
     public DbSet<ArtFrame> ArtFrames => Set<ArtFrame>();
     public DbSet<CustomPalette> CustomPalettes => Set<CustomPalette>();
-    public DbSet<ProjectReaction> ProjectReactions => Set<ProjectReaction>();
     public DbSet<UserAccount> Users => Set<UserAccount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -41,12 +40,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasMany(p => p.ArtFrames)
                 .WithOne(f => f.StudioProject)
                 .HasForeignKey(f => f.StudioProjectId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            // Cascade delete reactions when a StudioProject is deleted.
-            entity.HasMany(p => p.Reactions)
-                .WithOne(r => r.StudioProject)
-                .HasForeignKey(r => r.StudioProjectId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             // Preserve remixes if the original source project is deleted.
@@ -98,11 +91,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                     CreatedBy = "Pixcii Built-in"
                 }
             );
-        });
-
-        modelBuilder.Entity<ProjectReaction>(entity =>
-        {
-            entity.HasIndex(r => new { r.StudioProjectId, r.ReactionType });
         });
     }
 }

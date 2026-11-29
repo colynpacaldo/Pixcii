@@ -105,30 +105,6 @@ namespace Pixcii.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Pixcii.Data.Models.ProjectReaction", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("ReactionType")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("StudioProjectId")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("StudioProjectId", "ReactionType");
-
-                    b.ToTable("ProjectReactions");
-                });
-
             modelBuilder.Entity("Pixcii.Data.Models.StudioProject", b =>
                 {
                     b.Property<Guid>("Id")
@@ -245,17 +221,6 @@ namespace Pixcii.Data.Migrations
                     b.Navigation("StudioProject");
                 });
 
-            modelBuilder.Entity("Pixcii.Data.Models.ProjectReaction", b =>
-                {
-                    b.HasOne("Pixcii.Data.Models.StudioProject", "StudioProject")
-                        .WithMany("Reactions")
-                        .HasForeignKey("StudioProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("StudioProject");
-                });
-
             modelBuilder.Entity("Pixcii.Data.Models.StudioProject", b =>
                 {
                     b.HasOne("Pixcii.Data.Models.UserAccount", "Owner")
@@ -276,8 +241,6 @@ namespace Pixcii.Data.Migrations
             modelBuilder.Entity("Pixcii.Data.Models.StudioProject", b =>
                 {
                     b.Navigation("ArtFrames");
-
-                    b.Navigation("Reactions");
                 });
 
             modelBuilder.Entity("Pixcii.Data.Models.UserAccount", b =>
