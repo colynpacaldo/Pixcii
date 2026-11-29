@@ -51,7 +51,7 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
     }
 });
 
-// Register Pixcii studio state, auth, conversion, undo, autosave, media engine, FX, export & data services.
+// Register Pixcii studio state, auth, conversion, undo, autosave, media, export & data services.
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<UserSessionService>();
 builder.Services.AddScoped<UndoService>();
@@ -60,7 +60,6 @@ builder.Services.AddScoped<ProjectService>();
 builder.Services.AddScoped<StudioConversionService>();
 builder.Services.AddScoped<AutosaveService>();
 builder.Services.AddSingleton<MediaConversionService>();
-builder.Services.AddSingleton<AnimationFxService>();
 builder.Services.AddSingleton<ExportService>();
 
 var app = builder.Build();

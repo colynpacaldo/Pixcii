@@ -9,8 +9,6 @@ window.pixciiCanvas = (() => {
             rows: 1,
             glyphs: null,
             colors: [],
-            onionGlyphs: null,
-            onionColors: null,
             showGrid: true,
             fontSizePx: 11,
             zoomPercent: 100,
@@ -36,8 +34,6 @@ window.pixciiCanvas = (() => {
             prev.colors = incoming.colors ? incoming.colors.slice() : [];
         }
 
-        prev.onionGlyphs = incoming.onionGlyphs ? incoming.onionGlyphs.slice() : null;
-        prev.onionColors = incoming.onionColors ? incoming.onionColors.slice() : null;
         prev.showGrid = Boolean(incoming.showGrid);
         prev.fontSizePx = Math.max(6, incoming.fontSizePx || 11);
         prev.zoomPercent = Math.max(40, Math.min(250, incoming.zoomPercent || 100));
@@ -112,20 +108,13 @@ window.pixciiCanvas = (() => {
 
     function renderPixel(inst, geo) {
         const { ctx, state } = inst;
-        const { cols, rows, colors, onionColors, showGrid, editable } = state;
+        const { cols, rows, colors, showGrid, editable } = state;
         const w = geo.pixelWidth;
         const h = geo.pixelHeight;
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, w, h);
-
-        if (onionColors && onionColors.length > 0) {
-            ctx.save();
-            ctx.globalAlpha = 0.30;
-            drawPixelLayer(ctx, cols, rows, w, h, onionColors);
-            ctx.restore();
-        }
 
         drawPixelLayer(ctx, cols, rows, w, h, colors);
 
@@ -188,7 +177,7 @@ window.pixciiCanvas = (() => {
 
     function renderAscii(inst, geo) {
         const { ctx, state } = inst;
-        const { cols, rows, glyphs, colors, onionGlyphs, onionColors, fontSizePx, editable } = state;
+        const { cols, rows, glyphs, colors, fontSizePx, editable } = state;
         const scale = geo.dpr * geo.zoom;
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -199,13 +188,6 @@ window.pixciiCanvas = (() => {
         ctx.font = `${fontSizePx}px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-
-        if (onionGlyphs && onionColors) {
-            ctx.save();
-            ctx.globalAlpha = 0.30;
-            drawAsciiLayer(ctx, cols, rows, geo.cellW, geo.cellH, onionGlyphs, onionColors);
-            ctx.restore();
-        }
 
         drawAsciiLayer(ctx, cols, rows, geo.cellW, geo.cellH, glyphs, colors);
 

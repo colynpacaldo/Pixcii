@@ -428,22 +428,7 @@ public sealed class MediaConversionService
         => Convert.ToBase64String(RenderHexGridToPngBytes(hexGrid));
 
     /// <summary>
-    /// Derives a Base64 PNG thumbnail for a pixel frame from its stored JSON grid (with legacy PNG fallback).
-    /// </summary>
-    public static string? GetFramePixelPreviewBase64(Pixcii.Data.Models.ArtFrame frame)
-    {
-        ArgumentNullException.ThrowIfNull(frame);
-        var grid = FrameSerialization.DeserializePixelGrid(frame.AsciiContent);
-        if (grid is not null)
-        {
-            return RenderHexGridToBase64Png(grid);
-        }
-
-        return string.IsNullOrEmpty(frame.PixelDataBase64) ? null : frame.PixelDataBase64;
-    }
-
-    /// <summary>
-    /// Decodes a legacy Base64 PNG frame back into a 2D hex color grid.
+    /// Decodes a legacy Base64 PNG image back into a 2D hex color grid.
     /// </summary>
     public static string[,]? DecodePngBase64ToHexGrid(string? base64Png)
     {

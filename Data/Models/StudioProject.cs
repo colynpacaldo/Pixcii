@@ -34,9 +34,6 @@ public class StudioProject
     [Range(1, 512)]
     public int Height { get; set; } = 32;
 
-    [Range(1, 60)]
-    public int Fps { get; set; } = 8;
-
     [Required]
     [MaxLength(80)]
     public string PaletteName { get; set; } = "PICO-8";
@@ -55,5 +52,7 @@ public class StudioProject
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-    public ICollection<ArtFrame> ArtFrames { get; set; } = [];
+    public string? AsciiContent { get; set; }
+
+    public string? PixelDataBase64 { get; set; }
 }

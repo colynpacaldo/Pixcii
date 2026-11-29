@@ -45,8 +45,6 @@
                 {
                     <span class="h-1.5 w-1.5 rounded-full bg-[#e5a030]" title="Unsaved changes"></span>
                 }
-                <span class="text-[#8a857d]">|</span>
-                <span class="font-mono text-xs text-[#bdb8af]">@StudioState.Fps FPS</span>
             </div>
         }
 
@@ -64,7 +62,7 @@
                     Convert
                 </MudButton>
             </MudTooltip>
-            <MudTooltip Text="Touch-up brush and frame animation editor">
+            <MudTooltip Text="Touch-up brush and canvas editor">
                 <MudButton Variant="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Editor ? Variant.Outlined : Variant.Text)"
                            Color="Color.Inherit"
                            Size="Size.Small"
@@ -154,15 +152,6 @@
                             <MudMenuItem Icon="@Icons.Material.Outlined.Image" OnClick="QuickExportPngAsync">
                                 Download PNG
                             </MudMenuItem>
-                            <MudMenuItem Icon="@Icons.Material.Outlined.Gif" OnClick="QuickExportGifAsync">
-                                Download GIF
-                            </MudMenuItem>
-                            <MudMenuItem Icon="@Icons.Material.Outlined.ViewWeek" OnClick="QuickExportSpritesheetAsync">
-                                Download Spritesheet
-                            </MudMenuItem>
-                            <MudMenuItem Icon="@Icons.Material.Outlined.DataObject" OnClick="QuickExportJsonAsync">
-                                Download JSON
-                            </MudMenuItem>
                             @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
                             {
                                 <MudMenuItem Icon="@Icons.Material.Outlined.ContentCopy" OnClick="QuickCopyAsciiTextAsync">
@@ -234,7 +223,6 @@
                     {
                         <span>Tool <span class="font-mono text-[#f2efe9]">@FormatToolName(StudioState.ActiveTool)</span></span>
                     }
-                    <span class="hidden md:inline">Frames <span class="font-mono text-[#f2efe9]">@StudioState.Frames.Count</span></span>
                 </div>
                 <div class="flex items-center gap-4">
                     <span class="@(AutosaveService.IsAutosaving || StudioState.HasUnsavedChanges ? "text-[#e5a030]" : "text-[#bdb8af]")">
@@ -265,7 +253,6 @@
         StudioState.LoadedProjectOwnerId == _currentUser.Id;
 
     private bool HasExportableContent =>
-        StudioState.Frames.Count > 0 ||
         (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is not null) ||
         (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is not null);
 
@@ -327,54 +314,23 @@
         return string.IsNullOrWhiteSpace(baseName) ? "pixcii-art" : baseName;
     }
 
-    private IReadOnlyList<ArtFrame> ResolveExportFrames()
-    {
-        if (StudioState.Frames.Count > 0)
-        {
-            return StudioState.Frames;
-        }
-
-        var durationMs = Math.Max(40, 1000 / StudioState.Fps);
-        if (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is { } ascii)
-        {
-            return [FrameSerialization.ToArtFrame(ascii, 0, durationMs)];
-        }
-        if (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is { } pixel)
-        {
-            return [FrameSerialization.ToPixelArtFrame(pixel.HexGrid, 0, durationMs)];
-        }
-        return [];
-    }
-
     private async Task QuickExportPngAsync()
     {
-        var frames = ResolveExportFrames();
-        if (frames.Count == 0) return;
-
-        var activeIdx = StudioState.ActiveFrameIndex >= 0
-            ? Math.Clamp(StudioState.ActiveFrameIndex, 0, frames.Count - 1)
-            : 0;
-        var frame = frames[activeIdx];
         var baseName = GetSafeBaseFileName();
 
         try
         {
-            if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
+            if (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is { } ascii)
             {
-                var parsed = FrameSerialization.DeserializeAscii(
-                    frame.AsciiContent,
-                    MediaConversionService.BuildAsciiTextAndHtml);
-                if (parsed is null) return;
-
-                var total = parsed.Rows * parsed.Columns;
+                var total = ascii.Rows * ascii.Columns;
                 var glyphs = new string[total];
                 var colors = new string[total];
                 var idx = 0;
-                for (var r = 0; r < parsed.Rows; r++)
+                for (var r = 0; r < ascii.Rows; r++)
                 {
-                    for (var c = 0; c < parsed.Columns; c++)
+                    for (var c = 0; c < ascii.Columns; c++)
                     {
-                        var cell = parsed.Grid[r, c];
+                        var cell = ascii.Grid[r, c];
                         glyphs[idx] = cell.Glyph.ToString();
                         colors[idx] = cell.HexColor;
                         idx++;
@@ -383,13 +339,13 @@
 
                 var ok = await JS.InvokeAsync<bool>("pixciiCanvas.exportAsciiPngDirect", new
                 {
-                    cols = parsed.Columns,
-                    rows = parsed.Rows,
+                    cols = ascii.Columns,
+                    rows = ascii.Rows,
                     glyphs,
                     colors,
                     fontFamily = "'JetBrains Mono', ui-monospace, monospace",
                     fontSizePx = 16,
-                    backgroundHex = parsed.LightBackground ? "#F5F2EB" : "#141414"
+                    backgroundHex = ascii.LightBackground ? "#F5F2EB" : "#141414"
                 }, $"{baseName}.png");
 
                 if (ok)
@@ -399,70 +355,15 @@
                 return;
             }
 
-            var bytes = await Task.Run(() =>
-                ExportService.ExportFramePngAsync(frame, StudioState.CurrentProjectMode, pixelScale: 4, backgroundHex: null));
+            if (StudioState.CurrentPixel is not { } pixel) return;
+
+            var bytes = await ExportService.ExportPixelPngAsync(pixel.HexGrid, pixelScale: 4, backgroundHex: null);
             await JS.InvokeVoidAsync("pixciiDownload.saveBytes", $"{baseName}.png", "image/png", bytes);
             Snackbar.Add($"Downloaded {baseName}.png", Severity.Success);
         }
         catch (Exception ex)
         {
             Snackbar.Add($"PNG export failed: {ex.Message}", Severity.Error);
-        }
-    }
-
-    private async Task QuickExportGifAsync()
-    {
-        var frames = ResolveExportFrames();
-        if (frames.Count == 0) return;
-
-        try
-        {
-            var baseName = GetSafeBaseFileName();
-            var bytes = await Task.Run(() =>
-                ExportService.ExportAnimatedGifAsync(frames, StudioState.CurrentProjectMode, StudioState.Fps, pixelScale: 4));
-            await JS.InvokeVoidAsync("pixciiDownload.saveBytes", $"{baseName}.gif", "image/gif", bytes);
-            Snackbar.Add($"Downloaded {baseName}.gif", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"GIF export failed: {ex.Message}", Severity.Error);
-        }
-    }
-
-    private async Task QuickExportSpritesheetAsync()
-    {
-        var frames = ResolveExportFrames();
-        if (frames.Count == 0) return;
-
-        try
-        {
-            var baseName = GetSafeBaseFileName();
-            var result = await Task.Run(() =>
-                ExportService.ExportSpritesheetAsync(frames, StudioState.CurrentProjectMode, pixelScale: 1, backgroundHex: null));
-            await JS.InvokeVoidAsync("pixciiDownload.saveBytes", $"{baseName}-sheet.png", "image/png", result.PngBytes);
-            Snackbar.Add($"Downloaded {baseName}-sheet.png", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Spritesheet export failed: {ex.Message}", Severity.Error);
-        }
-    }
-
-    private async Task QuickExportJsonAsync()
-    {
-        var frames = ResolveExportFrames();
-        if (frames.Count == 0) return;
-
-        try
-        {
-            var baseName = GetSafeBaseFileName();
-            var json = ExportService.GenerateJsonFrameData(frames, StudioState.CurrentProjectMode, StudioState.Fps, baseName);
-            await JS.InvokeVoidAsync("pixciiDownload.saveText", $"{baseName}.json", "application/json;charset=utf-8", json);
-            Snackbar.Add($"Downloaded {baseName}.json", Severity.Success);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"JSON export failed: {ex.Message}", Severity.Error);
         }
     }
 

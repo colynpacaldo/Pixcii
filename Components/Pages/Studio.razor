@@ -2,7 +2,6 @@
 @page "/studio"
 @page "/studio/{ProjectId:guid}"
 @implements IAsyncDisposable
-@inject AnimationFxService FxService
 @inject ProjectService ProjectService
 @inject StudioStateService StudioState
 @inject StudioConversionService Conversion
@@ -120,13 +119,6 @@
             </div>
         }
 
-        @if (StudioState.ActiveWorkspaceMode == WorkspaceMode.Editor || StudioState.Frames.Count > 0)
-        {
-            <AnimationTimeline Mode="StudioState.CurrentProjectMode"
-                               HasCanvasContent="HasActiveCanvas"
-                               OnCaptureCurrentCanvas="CaptureCurrentCanvasAsFrame"
-                               OnGenerateFx="GenerateInstantFxAsync" />
-        }
     </div>
 </div>
 
@@ -147,7 +139,6 @@
     protected override async Task OnInitializedAsync()
     {
         StudioState.OnChange += HandleStudioStateChanged;
-        StudioState.OnFrameSelected += HandleFrameSelected;
         StudioState.OnStateRestored += HandleStateRestored;
         Conversion.OnChange += HandleConversionChanged;
         StudioState.RegisterSaveHandler(OpenSaveDialogAsync);
@@ -198,6 +189,15 @@
             }
         }
 
+        var noticeKey = "pixcii:animation-removal-notice:v1";
+        if (await JS.InvokeAsync<string?>("pixciiStorage.getItem", noticeKey) is null)
+        {
+            Snackbar.Add(
+                "Animation support was removed. Existing multi-frame projects now keep only their first frame.",
+                Severity.Info);
+            await JS.InvokeVoidAsync("pixciiStorage.setItem", noticeKey, "shown");
+        }
+
         if (_checkedRecoveryDraft)
         {
             return;
@@ -212,8 +212,7 @@
             return;
         }
 
-        var hasDraftContent = draft.Frames.Count > 0 ||
-                              !string.IsNullOrEmpty(draft.CanvasAsciiJson) ||
+        var hasDraftContent = !string.IsNullOrEmpty(draft.CanvasAsciiJson) ||
                               !string.IsNullOrEmpty(draft.CanvasPixelJson);
         if (!hasDraftContent || (ProjectId.HasValue && draft.ProjectId != ProjectId))
         {
@@ -224,7 +223,7 @@
         var confirmed = await ShowConfirmAsync(
             "Recover unsaved work?",
             $"Found an unsaved draft for \"{draft.ProjectName}\" from {localTime}.",
-            $"{draft.Mode} · {draft.Frames.Count} {(draft.Frames.Count == 1 ? "frame" : "frames")}. Restore it or discard?",
+            $"{draft.Mode} canvas. Restore it or discard?",
             "Restore draft",
             isDestructive: false);
 
@@ -253,7 +252,7 @@
         StudioProject? project;
         try
         {
-            project = await ProjectService.GetProjectWithFramesAsync(projectId, currentUser?.Id);
+            project = await ProjectService.GetProjectAsync(projectId, currentUser?.Id);
         }
         catch (UnauthorizedAccessException)
         {
@@ -271,49 +270,48 @@
 
         StudioState.ResetForNewProject();
         StudioState.SetLoadedProjectId(project.Id, project.OwnerId);
-        StudioState.SetFps(Math.Clamp(project.Fps, 1, 24));
         StudioState.SetProjectMetadata(
             project.Title,
             project.Width,
             project.Height,
-            StudioState.Fps,
             project.Mode,
             project.AuthorName,
             project.IsPublic);
 
-        var loadedFrames = project.ArtFrames
-            .OrderBy(f => f.OrderIndex)
-            .Select(f => new ArtFrame
-            {
-                Id = f.Id,
-                StudioProjectId = project.Id,
-                OrderIndex = f.OrderIndex,
-                AsciiContent = f.AsciiContent,
-                PixelDataBase64 = f.PixelDataBase64,
-                DurationMs = f.DurationMs
-            })
-            .ToList();
-
         byte[]? derivedSourceBytes = null;
-        if (project.Mode == ProjectMode.PixelArt && loadedFrames.Count > 0)
+        AsciiResult? ascii = null;
+        PixelArtResult? pixel = null;
+        if (project.Mode == ProjectMode.PixelArt)
         {
-            var firstFrame = loadedFrames[0];
-            var grid = FrameSerialization.DeserializePixelGrid(firstFrame.AsciiContent);
+            var grid = CanvasSerialization.DeserializePixelGrid(project.AsciiContent);
             if (grid is not null)
             {
+                pixel = MediaConversionService.CreatePixelArtFromHexGrid(grid);
                 derivedSourceBytes = MediaConversionService.RenderHexGridToPngBytes(grid);
             }
-            else if (!string.IsNullOrEmpty(firstFrame.PixelDataBase64))
+            else if (!string.IsNullOrEmpty(project.PixelDataBase64))
             {
                 try
                 {
-                    derivedSourceBytes = Convert.FromBase64String(firstFrame.PixelDataBase64);
+                    derivedSourceBytes = Convert.FromBase64String(project.PixelDataBase64);
+                    var decodedGrid = MediaConversionService.DecodePngBase64ToHexGrid(project.PixelDataBase64);
+                    if (decodedGrid is not null)
+                    {
+                        pixel = MediaConversionService.CreatePixelArtFromHexGrid(decodedGrid);
+                    }
                 }
                 catch (FormatException)
                 {
                     derivedSourceBytes = null;
                 }
             }
+        }
+        else
+        {
+            ascii = CanvasSerialization.DeserializeAscii(
+                project.AsciiContent,
+                MediaConversionService.BuildAsciiTextAndHtml,
+                Conversion.AsciiColorMode);
         }
 
         Conversion.ApplyLoadedProjectSettings(
@@ -322,9 +320,9 @@
             project.CharacterRamp,
             project.PaletteName,
             derivedSourceBytes,
-            $"{project.Title} (saved frames)");
+            $"{project.Title} (saved project)");
 
-        StudioState.ReplaceFrames(loadedFrames, recordUndo: false);
+        StudioState.SetActiveCanvas(project.Mode, ascii, pixel);
         StudioState.MarkSaved();
 
         Snackbar.Add(
@@ -336,12 +334,12 @@
 
     private async Task StartNewProjectWithConfirmAsync()
     {
-        if (StudioState.Frames.Count > 0 || StudioState.HasUnsavedChanges)
+        if (StudioState.HasUnsavedChanges)
         {
             var confirmed = await ShowConfirmAsync(
                 "Start a new project?",
                 "Are you sure you want to start a new project?",
-                "Any unsaved canvas edits and timeline frames will be discarded.",
+                "Any unsaved canvas edits will be discarded.",
                 "Start new",
                 isDestructive: true);
 
@@ -365,7 +363,7 @@
 
     private async Task OpenSaveDialogAsync()
     {
-        if (!HasActiveCanvas && StudioState.Frames.Count == 0)
+        if (!HasActiveCanvas)
         {
             Snackbar.Add("Drop or upload an image before saving.", Severity.Warning);
             return;
@@ -412,8 +410,8 @@
 
         try
         {
-            var framesToSave = BuildFramesForSave();
             var (width, height) = GetCurrentDimensions();
+            var (asciiContent, pixelDataBase64) = BuildCanvasForSave();
             var paletteName = Conversion.SelectedPaletteName;
             var ramp = Conversion.CurrentRamp;
 
@@ -428,11 +426,11 @@
                     StudioState.CurrentProjectMode,
                     width,
                     height,
-                    StudioState.Fps,
                     paletteName,
                     ramp,
-                    saveReq.IsPublic);
-                await ProjectService.SaveFramesAsync(saved.Id, currentUser.Id, framesToSave);
+                    saveReq.IsPublic,
+                    asciiContent,
+                    pixelDataBase64);
             }
             else
             {
@@ -443,11 +441,11 @@
                     StudioState.CurrentProjectMode,
                     width,
                     height,
-                    StudioState.Fps,
                     paletteName,
                     ramp,
                     saveReq.IsPublic,
-                    initialFrames: framesToSave);
+                    asciiContent,
+                    pixelDataBase64);
             }
 
             StudioState.SetLoadedProjectId(saved.Id, saved.OwnerId);
@@ -455,7 +453,6 @@
                 saved.Title,
                 width,
                 height,
-                StudioState.Fps,
                 StudioState.CurrentProjectMode,
                 saved.AuthorName,
                 saved.IsPublic);
@@ -491,7 +488,7 @@
         var confirmed = await ShowConfirmAsync(
             $"Delete \"{StudioState.ProjectName}\"?",
             "Are you sure you want to permanently delete this saved project?",
-            "All saved frames for this project will be removed. Any remixes will be preserved.",
+            "The saved artwork will be removed. Any remixes will be preserved.",
             "Delete project",
             isDestructive: true);
 
@@ -523,23 +520,17 @@
         }
     }
 
-    private List<ArtFrame> BuildFramesForSave()
+    private (string? AsciiContent, string? PixelDataBase64) BuildCanvasForSave()
     {
-        if (StudioState.Frames.Count > 0)
-        {
-            return StudioState.Frames.ToList();
-        }
-
-        var durationMs = Math.Max(40, 1000 / StudioState.Fps);
         if (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is { } ascii)
         {
-            return [FrameSerialization.ToArtFrame(ascii, 0, durationMs)];
+            return (CanvasSerialization.SerializeAscii(ascii, Conversion.AsciiColorMode), null);
         }
         if (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is { } pixel)
         {
-            return [FrameSerialization.ToPixelArtFrame(pixel.HexGrid, 0, durationMs)];
+            return (CanvasSerialization.SerializePixelGrid(pixel.HexGrid), pixel.Base64Png);
         }
-        return [];
+        return (null, null);
     }
 
     private (int Width, int Height) GetCurrentDimensions()
@@ -553,107 +544,6 @@
             return (pixel.Width, pixel.Height);
         }
         return (32, 32);
-    }
-
-    private void ApplyFrameToCanvas(ArtFrame frame)
-    {
-        var ascii = StudioState.CurrentAscii;
-        var pixel = StudioState.CurrentPixel;
-
-        if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
-        {
-            var parsed = FrameSerialization.DeserializeAscii(
-                frame.AsciiContent,
-                MediaConversionService.BuildAsciiTextAndHtml);
-            if (parsed is not null)
-            {
-                ascii = parsed;
-            }
-        }
-        else
-        {
-            var grid = FrameSerialization.DeserializePixelGrid(frame.AsciiContent)
-                ?? MediaConversionService.DecodePngBase64ToHexGrid(frame.PixelDataBase64);
-            if (grid is not null)
-            {
-                pixel = MediaConversionService.CreatePixelArtFromHexGrid(grid);
-            }
-        }
-
-        StudioState.SetActiveCanvas(StudioState.CurrentProjectMode, ascii, pixel);
-    }
-
-    private void CaptureCurrentCanvasAsFrame()
-    {
-        var durationMs = Math.Max(40, 1000 / StudioState.Fps);
-
-        if (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is { } ascii)
-        {
-            var frame = new ArtFrame
-            {
-                Id = Guid.NewGuid(),
-                OrderIndex = StudioState.Frames.Count,
-                AsciiContent = FrameSerialization.SerializeAscii(ascii, Conversion.AsciiColorMode),
-                PixelDataBase64 = null,
-                DurationMs = durationMs
-            };
-            StudioState.AddFrame(frame);
-            Snackbar.Add($"Added frame #{StudioState.Frames.Count}.", Severity.Success);
-        }
-        else if (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is { } pixel)
-        {
-            var frame = FrameSerialization.ToPixelArtFrame(pixel.HexGrid, StudioState.Frames.Count, durationMs);
-            StudioState.AddFrame(frame);
-            Snackbar.Add($"Added frame #{StudioState.Frames.Count}.", Severity.Success);
-        }
-    }
-
-    private async Task GenerateInstantFxAsync(AnimationFxPreset preset)
-    {
-        if (StudioState.Frames.Count > 0)
-        {
-            var confirmed = await ShowConfirmAsync(
-                "Replace existing frames?",
-                $"Generating an 8-frame effect will replace your current {StudioState.Frames.Count} {(StudioState.Frames.Count == 1 ? "frame" : "frames")}.",
-                "Are you sure you want to replace the timeline?",
-                "Replace frames",
-                isDestructive: true);
-
-            if (!confirmed)
-            {
-                return;
-            }
-        }
-
-        if (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is { } ascii)
-        {
-            var generated = FxService.GenerateAsciiLoop(ascii, preset, Conversion.AsciiColorMode, StudioState.Fps);
-            StudioState.ReplaceFrames(generated, recordUndo: true);
-            StudioState.MarkDirty();
-            Snackbar.Add($"Generated {generated.Count} frames.", Severity.Success);
-        }
-        else if (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is { } pixel)
-        {
-            var generated = FxService.GeneratePixelArtLoop(pixel, preset, Conversion.ActivePaletteColors, StudioState.Fps);
-            StudioState.ReplaceFrames(generated, recordUndo: true);
-            StudioState.MarkDirty();
-            Snackbar.Add($"Generated {generated.Count} frames.", Severity.Success);
-        }
-    }
-
-    private void HandleFrameSelected(int index)
-    {
-        if (index < 0 || index >= StudioState.Frames.Count)
-        {
-            return;
-        }
-
-        var frame = StudioState.Frames[index];
-        _ = InvokeAsync(() =>
-        {
-            ApplyFrameToCanvas(frame);
-            StateHasChanged();
-        });
     }
 
     private void HandleStudioStateChanged() => InvokeAsync(StateHasChanged);
@@ -679,10 +569,6 @@
                 {
                     StudioState.Redo();
                 }
-                break;
-
-            case "togglePlay":
-                StudioState.RequestTogglePlayback();
                 break;
 
             case "tool:pencil":
@@ -801,7 +687,6 @@
     public async ValueTask DisposeAsync()
     {
         StudioState.OnChange -= HandleStudioStateChanged;
-        StudioState.OnFrameSelected -= HandleFrameSelected;
         StudioState.OnStateRestored -= HandleStateRestored;
         Conversion.OnChange -= HandleConversionChanged;
         StudioState.RegisterSaveHandler(null);

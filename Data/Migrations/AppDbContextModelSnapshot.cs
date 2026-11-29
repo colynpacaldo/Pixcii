@@ -17,36 +17,6 @@ namespace Pixcii.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.0");
 
-            modelBuilder.Entity("Pixcii.Data.Models.ArtFrame", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("AsciiContent")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("DurationMs")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER")
-                        .HasDefaultValue(120);
-
-                    b.Property<int>("OrderIndex")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("PixelDataBase64")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("StudioProjectId")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("StudioProjectId", "OrderIndex");
-
-                    b.ToTable("ArtFrames");
-                });
-
             modelBuilder.Entity("Pixcii.Data.Models.CustomPalette", b =>
                 {
                     b.Property<Guid>("Id")
@@ -111,6 +81,9 @@ namespace Pixcii.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AsciiContent")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("AuthorName")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -123,11 +96,6 @@ namespace Pixcii.Data.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
-
-                    b.Property<int>("Fps")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER")
-                        .HasDefaultValue(8);
 
                     b.Property<int>("Height")
                         .HasColumnType("INTEGER");
@@ -146,6 +114,9 @@ namespace Pixcii.Data.Migrations
                     b.Property<string>("PaletteName")
                         .IsRequired()
                         .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PixelDataBase64")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("RemixedFromId")
@@ -210,17 +181,6 @@ namespace Pixcii.Data.Migrations
                     b.ToTable("Users");
                 });
 
-            modelBuilder.Entity("Pixcii.Data.Models.ArtFrame", b =>
-                {
-                    b.HasOne("Pixcii.Data.Models.StudioProject", "StudioProject")
-                        .WithMany("ArtFrames")
-                        .HasForeignKey("StudioProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("StudioProject");
-                });
-
             modelBuilder.Entity("Pixcii.Data.Models.StudioProject", b =>
                 {
                     b.HasOne("Pixcii.Data.Models.UserAccount", "Owner")
@@ -236,11 +196,6 @@ namespace Pixcii.Data.Migrations
                     b.Navigation("Owner");
 
                     b.Navigation("RemixedFrom");
-                });
-
-            modelBuilder.Entity("Pixcii.Data.Models.StudioProject", b =>
-                {
-                    b.Navigation("ArtFrames");
                 });
 
             modelBuilder.Entity("Pixcii.Data.Models.UserAccount", b =>

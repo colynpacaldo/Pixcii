@@ -375,17 +375,17 @@
                 else
                 {
                     <div class="rounded-[4px] border border-[#2d2d2d] bg-[#181818] p-3 text-[13px] text-[#bdb8af]">
-                        Pixel output uses crisp nearest-neighbor scaling and stores one lossless hex frame.
+                        Pixel output uses crisp nearest-neighbor scaling and stores one lossless hex grid.
                     </div>
                 }
             </div>
 
             <div class="px-well flex flex-col gap-2.5 p-3.5">
-                <div class="text-[13px] font-semibold text-[#f2efe9]">Touch-up &amp; animation</div>
+                <div class="text-[13px] font-semibold text-[#f2efe9]">Touch-up</div>
                 <p class="m-0 text-xs text-[#bdb8af]">
-                    Switch to Editor mode for per-cell brush tools, palette swaps, and frame animation.
+                    Switch to Editor mode for per-cell brush tools and palette swaps.
                 </p>
-                <MudTooltip Text="Open pixel/ASCII brush tools and animation frames">
+                <MudTooltip Text="Open pixel/ASCII brush tools">
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Default"
                                FullWidth="true"
@@ -549,64 +549,11 @@
             return;
         }
 
-        if (StudioState.Frames.Count > 0)
-        {
-            var parameters = new DialogParameters<ConfirmDialog>
-            {
-                { x => x.Title, "Switch mode and clear timeline?" },
-                { x => x.Message, $"Switching to {(mode == ProjectMode.Ascii ? "ASCII" : "Pixel art")} mode will clear your {StudioState.Frames.Count} timeline {(StudioState.Frames.Count == 1 ? "frame" : "frames")}." },
-                { x => x.Detail, "ASCII and Pixel art frames cannot be mixed in the same timeline." },
-                { x => x.ConfirmText, "Switch mode" },
-                { x => x.IsDestructive, true }
-            };
-
-            var options = new DialogOptions
-            {
-                CloseOnEscapeKey = true,
-                MaxWidth = MaxWidth.ExtraSmall,
-                FullWidth = true
-            };
-
-            var dialog = await DialogService.ShowAsync<ConfirmDialog>("Switch mode and clear timeline?", parameters, options);
-            var result = await dialog.Result;
-            if (result is not { Canceled: false, Data: true })
-            {
-                StateHasChanged();
-                return;
-            }
-        }
-
         await Conversion.SwitchModeAsync(mode);
     }
 
     private async Task ApplyPresetAsync(AsciiQuickPreset preset)
     {
-        if (StudioState.CurrentProjectMode != ProjectMode.Ascii && StudioState.Frames.Count > 0)
-        {
-            var parameters = new DialogParameters<ConfirmDialog>
-            {
-                { x => x.Title, "Switch to ASCII and clear timeline?" },
-                { x => x.Message, $"Applying the {preset} preset switches to ASCII mode and clears your {StudioState.Frames.Count} pixel timeline {(StudioState.Frames.Count == 1 ? "frame" : "frames")}." },
-                { x => x.Detail, "ASCII and Pixel art frames cannot be mixed in the same timeline." },
-                { x => x.ConfirmText, "Apply preset" },
-                { x => x.IsDestructive, true }
-            };
-
-            var options = new DialogOptions
-            {
-                CloseOnEscapeKey = true,
-                MaxWidth = MaxWidth.ExtraSmall,
-                FullWidth = true
-            };
-
-            var dialog = await DialogService.ShowAsync<ConfirmDialog>("Switch to ASCII?", parameters, options);
-            var result = await dialog.Result;
-            if (result is not { Canceled: false, Data: true })
-            {
-                return;
-            }
-        }
-
         await Conversion.ApplyPresetAsync(preset);
     }
 

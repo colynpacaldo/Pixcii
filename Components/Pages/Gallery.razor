@@ -1,7 +1,5 @@
 @page "/gallery"
-@using System.Diagnostics
 @using System.Globalization
-@implements IDisposable
 @inject ProjectService ProjectService
 @inject UserSessionService UserSession
 @inject NavigationManager Navigation
@@ -115,7 +113,7 @@
                 <p class="text-[13px] text-[#bdb8af]">
                     @(_selectedFilter == "Mine"
                         ? "Save a project in Convert or Editor to see your private and public work here."
-                        : "Save an animation and opt in to Publish to public Gallery to share it here.")
+                        : "Save a project and opt in to Publish to public Gallery to share it here.")
                 </p>
                 <MudButton Variant="Variant.Outlined" Color="Color.Default" Href="/studio">
                     Open Convert
@@ -127,24 +125,19 @@
             <div class="grid w-full min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 @foreach (var project in _projects)
                 {
-                    var orderedFrames = GetOrderedFrames(project);
-                    var activeFrame = orderedFrames.Count > 0
-                        ? orderedFrames[GetCurrentFrameIndex(project, orderedFrames.Count)]
-                        : null;
-
                     <article @key="project.Id"
                              class="px-panel flex min-w-0 flex-col overflow-hidden transition-colors duration-150 hover:border-[#3e3e3e]">
 
                         @* Uniform 4:3 Preview Well *@
                         <div class="pixcii-checkerboard relative flex aspect-[4/3] w-full min-w-0 items-center justify-center overflow-hidden border-b border-[#2d2d2d] p-3">
-                            @if (activeFrame is not null && project.Mode == ProjectMode.PixelArt && GetCachedPixelPreview(activeFrame) is { Length: > 0 } pixelBase64)
+                            @if (project.Mode == ProjectMode.PixelArt && GetCachedPixelPreview(project) is { Length: > 0 } pixelBase64)
                             {
                                 <img src="@($"data:image/png;base64,{pixelBase64}")"
                                      alt="@project.Title"
                                      class="pixelated max-h-full max-w-full object-contain"
                                      style="image-rendering: pixelated;" />
                             }
-                            else if (activeFrame is not null && project.Mode == ProjectMode.Ascii && GetCachedAsciiPreview(activeFrame) is { } ascii)
+                            else if (project.Mode == ProjectMode.Ascii && GetCachedAsciiPreview(project) is { } ascii)
                             {
                                 var scale = GetAsciiPreviewScale(ascii.Columns, ascii.Rows);
                                 <div class="@(ascii.LightBackground ? "bg-[#F5F2EB]" : "bg-[#141414]") flex h-full w-full items-center justify-center overflow-hidden rounded-[6px] border border-[#2d2d2d]">
@@ -184,7 +177,7 @@
                                     <span class="truncate" title="@GetAttributionLabel(project)">
                                         @GetAttributionLabel(project)
                                     </span>
-                                    <span class="shrink-0 font-mono text-xs">@orderedFrames.Count f &middot; @project.Fps FPS</span>
+                                    <span class="shrink-0 font-mono text-xs">@project.Width&times;@project.Height</span>
                                 </div>
                             </div>
 
@@ -232,8 +225,6 @@
 
 @code {
     private IReadOnlyList<StudioProject> _projects = [];
-    private Dictionary<Guid, List<ArtFrame>> _orderedFramesByProject = [];
-    private Dictionary<Guid, int> _lastFrameIndices = [];
     private readonly Dictionary<Guid, AsciiResult?> _asciiPreviewCache = [];
     private readonly Dictionary<Guid, string?> _pixelPreviewCache = [];
 
@@ -246,9 +237,6 @@
     private Guid? _forkingProjectId;
     private Guid? _deletingProjectId;
 
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private CancellationTokenSource? _previewLoopCts;
-
     protected override async Task OnInitializedAsync()
     {
         _currentUser = await UserSession.GetCurrentUserAsync();
@@ -257,7 +245,6 @@
             _selectedFilter = "Mine";
         }
         await LoadGalleryAsync();
-        StartPreviewLoop();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -308,10 +295,6 @@
 
             _asciiPreviewCache.Clear();
             _pixelPreviewCache.Clear();
-            _orderedFramesByProject = _projects.ToDictionary(
-                p => p.Id,
-                p => p.ArtFrames.OrderBy(f => f.OrderIndex).ToList());
-            _lastFrameIndices = _projects.ToDictionary(p => p.Id, _ => 0);
         }
         catch (Exception ex)
         {
@@ -322,20 +305,6 @@
             _isLoading = false;
             StateHasChanged();
         }
-    }
-
-    private List<ArtFrame> GetOrderedFrames(StudioProject project) =>
-        _orderedFramesByProject.TryGetValue(project.Id, out var list) ? list : [];
-
-    private int GetCurrentFrameIndex(StudioProject project, int frameCount)
-    {
-        if (frameCount <= 1)
-        {
-            return 0;
-        }
-
-        var frameDurationMs = Math.Max(40.0, 1000.0 / Math.Clamp(project.Fps, 1, 24));
-        return (int)(_clock.ElapsedMilliseconds / frameDurationMs) % frameCount;
     }
 
     private static string GetAttributionLabel(StudioProject project)
@@ -396,12 +365,11 @@
             return;
         }
 
-        var frameCount = GetOrderedFrames(project).Count;
         var parameters = new DialogParameters<ConfirmDialog>
         {
             { x => x.Title, $"Delete \"{project.Title}\"?" },
             { x => x.Message, "Are you sure you want to permanently delete this project?" },
-            { x => x.Detail, $"{frameCount} {(frameCount == 1 ? "frame" : "frames")} will be removed. Remixes will be preserved." },
+            { x => x.Detail, "The project will be removed. Remixes will be preserved." },
             { x => x.ConfirmText, "Delete project" },
             { x => x.IsDestructive, true }
         };
@@ -441,29 +409,32 @@
         }
     }
 
-    private AsciiResult? GetCachedAsciiPreview(ArtFrame frame)
+    private AsciiResult? GetCachedAsciiPreview(StudioProject project)
     {
-        if (_asciiPreviewCache.TryGetValue(frame.Id, out var cached))
+        if (_asciiPreviewCache.TryGetValue(project.Id, out var cached))
         {
             return cached;
         }
 
-        var parsed = FrameSerialization.DeserializeAscii(
-            frame.AsciiContent,
+        var parsed = CanvasSerialization.DeserializeAscii(
+            project.AsciiContent,
             MediaConversionService.BuildAsciiTextAndHtml);
-        _asciiPreviewCache[frame.Id] = parsed;
+        _asciiPreviewCache[project.Id] = parsed;
         return parsed;
     }
 
-    private string? GetCachedPixelPreview(ArtFrame frame)
+    private string? GetCachedPixelPreview(StudioProject project)
     {
-        if (_pixelPreviewCache.TryGetValue(frame.Id, out var cached))
+        if (_pixelPreviewCache.TryGetValue(project.Id, out var cached))
         {
             return cached;
         }
 
-        var preview = MediaConversionService.GetFramePixelPreviewBase64(frame);
-        _pixelPreviewCache[frame.Id] = preview;
+        var grid = CanvasSerialization.DeserializePixelGrid(project.AsciiContent);
+        var preview = grid is not null
+            ? MediaConversionService.RenderHexGridToBase64Png(grid)
+            : project.PixelDataBase64;
+        _pixelPreviewCache[project.Id] = preview;
         return preview;
     }
 
@@ -481,49 +452,4 @@
         return $"+{border}+\n|  {label}  |\n|  {project.Width}x{project.Height} {project.Mode}  |\n+{border}+";
     }
 
-    private void StartPreviewLoop()
-    {
-        _previewLoopCts?.Cancel();
-        _previewLoopCts?.Dispose();
-        _previewLoopCts = new CancellationTokenSource();
-        _ = RunPreviewLoopAsync(_previewLoopCts.Token);
-    }
-
-    private async Task RunPreviewLoopAsync(CancellationToken token)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(40));
-        try
-        {
-            while (await timer.WaitForNextTickAsync(token))
-            {
-                var changed = false;
-                foreach (var project in _projects)
-                {
-                    var count = GetOrderedFrames(project).Count;
-                    if (count <= 1) continue;
-
-                    var nextIdx = GetCurrentFrameIndex(project, count);
-                    if (!_lastFrameIndices.TryGetValue(project.Id, out var prevIdx) || prevIdx != nextIdx)
-                    {
-                        _lastFrameIndices[project.Id] = nextIdx;
-                        changed = true;
-                    }
-                }
-
-                if (changed)
-                {
-                    await InvokeAsync(StateHasChanged);
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    public void Dispose()
-    {
-        _previewLoopCts?.Cancel();
-        _previewLoopCts?.Dispose();
-    }
 }

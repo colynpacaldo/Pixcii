@@ -6,7 +6,6 @@ namespace Pixcii.Data;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
     public DbSet<StudioProject> StudioProjects => Set<StudioProject>();
-    public DbSet<ArtFrame> ArtFrames => Set<ArtFrame>();
     public DbSet<CustomPalette> CustomPalettes => Set<CustomPalette>();
     public DbSet<UserAccount> Users => Set<UserAccount>();
 
@@ -25,9 +24,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasConversion<string>()
                 .HasMaxLength(24);
 
-            entity.Property(p => p.Fps)
-                .HasDefaultValue(8);
-
             entity.HasIndex(p => new { p.IsPublic, p.UpdatedAt });
             entity.HasIndex(p => p.OwnerId);
 
@@ -36,25 +32,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasForeignKey(p => p.OwnerId)
                 .OnDelete(DeleteBehavior.SetNull);
 
-            // Cascade delete all ArtFrames when a StudioProject is deleted.
-            entity.HasMany(p => p.ArtFrames)
-                .WithOne(f => f.StudioProject)
-                .HasForeignKey(f => f.StudioProjectId)
-                .OnDelete(DeleteBehavior.Cascade);
-
             // Preserve remixes if the original source project is deleted.
             entity.HasOne(p => p.RemixedFrom)
                 .WithMany()
                 .HasForeignKey(p => p.RemixedFromId)
                 .OnDelete(DeleteBehavior.SetNull);
-        });
-
-        modelBuilder.Entity<ArtFrame>(entity =>
-        {
-            entity.Property(f => f.DurationMs)
-                .HasDefaultValue(120);
-
-            entity.HasIndex(f => new { f.StudioProjectId, f.OrderIndex });
         });
 
         modelBuilder.Entity<CustomPalette>(entity =>

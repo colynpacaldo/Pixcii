@@ -6,15 +6,10 @@ namespace Pixcii.Services;
 public sealed record StudioUndoSnapshot(
     ProjectMode Mode,
     AsciiResult? Ascii,
-    PixelArtResult? Pixel,
-    IReadOnlyList<ArtFrame> Frames,
-    int ActiveFrameIndex,
-    int Fps
+    PixelArtResult? Pixel
 );
 
-/// <summary>
-/// Unified undo/redo history covering both canvas edits and timeline frame operations.
-/// </summary>
+/// <summary>Undo/redo history for canvas edits.</summary>
 public sealed class UndoService
 {
     public const int MaxHistoryDepth = 100;
@@ -109,24 +104,6 @@ public sealed class UndoService
             ? null
             : snapshot.Pixel with { HexGrid = (string[,])snapshot.Pixel.HexGrid.Clone() };
 
-        var framesCopy = snapshot.Frames
-            .Select(f => new ArtFrame
-            {
-                Id = f.Id,
-                StudioProjectId = f.StudioProjectId,
-                OrderIndex = f.OrderIndex,
-                AsciiContent = f.AsciiContent,
-                PixelDataBase64 = null,
-                DurationMs = f.DurationMs
-            })
-            .ToList();
-
-        return new StudioUndoSnapshot(
-            snapshot.Mode,
-            asciiCopy,
-            pixelCopy,
-            framesCopy,
-            snapshot.ActiveFrameIndex,
-            snapshot.Fps);
+        return new StudioUndoSnapshot(snapshot.Mode, asciiCopy, pixelCopy);
     }
 }

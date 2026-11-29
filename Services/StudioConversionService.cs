@@ -265,6 +265,14 @@ public sealed partial class StudioConversionService(
         {
             throw new ArgumentException("Image exceeds the 5 MB limit.", nameof(bytes));
         }
+        if (IsGif(bytes, fileName))
+        {
+            throw new InvalidOperationException("GIFs aren't supported. Please use a PNG, JPG, or WebP image.");
+        }
+        if (!IsSupportedImage(bytes))
+        {
+            throw new InvalidOperationException("Please use a PNG, JPG, or WebP image.");
+        }
 
         using (var probeStream = new MemoryStream(bytes, writable: false))
         {
@@ -297,6 +305,11 @@ public sealed partial class StudioConversionService(
 
             using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
             response.EnsureSuccessStatusCode();
+
+            if (string.Equals(response.Content.Headers.ContentType?.MediaType, "image/gif", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("GIFs aren't supported. Please use a PNG, JPG, or WebP image.");
+            }
 
             if (response.Content.Headers.ContentLength is > MaxSourceBytes)
             {
@@ -337,7 +350,6 @@ public sealed partial class StudioConversionService(
     public async Task SwitchModeAsync(ProjectMode targetMode)
     {
         studioState.CaptureUndoSnapshot();
-        studioState.ClearFrames(recordUndo: false);
         studioState.SetMode(targetMode);
 
         if (SourceBytes is { Length: > 0 })
@@ -355,7 +367,6 @@ public sealed partial class StudioConversionService(
         if (studioState.CurrentProjectMode != ProjectMode.Ascii)
         {
             studioState.CaptureUndoSnapshot();
-            studioState.ClearFrames(recordUndo: false);
             studioState.SetMode(ProjectMode.Ascii);
         }
 
@@ -685,6 +696,46 @@ public sealed partial class StudioConversionService(
         _debounceCts?.Cancel();
         _debounceCts?.Dispose();
         _debounceCts = null;
+    }
+
+    private static bool IsGif(byte[] bytes, string? fileName)
+    {
+        return string.Equals(Path.GetExtension(fileName), ".gif", StringComparison.OrdinalIgnoreCase) ||
+               (bytes.Length >= 6 &&
+                bytes[0] == (byte)'G' &&
+                bytes[1] == (byte)'I' &&
+                bytes[2] == (byte)'F' &&
+                bytes[3] == (byte)'8' &&
+                (bytes[4] == (byte)'7' || bytes[4] == (byte)'9') &&
+                bytes[5] == (byte)'a');
+    }
+
+    private static bool IsSupportedImage(byte[] bytes)
+    {
+        var isPng = bytes.Length >= 8 &&
+                    bytes[0] == 0x89 &&
+                    bytes[1] == (byte)'P' &&
+                    bytes[2] == (byte)'N' &&
+                    bytes[3] == (byte)'G' &&
+                    bytes[4] == 0x0D &&
+                    bytes[5] == 0x0A &&
+                    bytes[6] == 0x1A &&
+                    bytes[7] == 0x0A;
+        var isJpeg = bytes.Length >= 3 &&
+                     bytes[0] == 0xFF &&
+                     bytes[1] == 0xD8 &&
+                     bytes[2] == 0xFF;
+        var isWebp = bytes.Length >= 12 &&
+                     bytes[0] == (byte)'R' &&
+                     bytes[1] == (byte)'I' &&
+                     bytes[2] == (byte)'F' &&
+                     bytes[3] == (byte)'F' &&
+                     bytes[8] == (byte)'W' &&
+                     bytes[9] == (byte)'E' &&
+                     bytes[10] == (byte)'B' &&
+                     bytes[11] == (byte)'P';
+
+        return isPng || isJpeg || isWebp;
     }
 
     private static string? BuildPreviewDataUrl(byte[]? bytes)

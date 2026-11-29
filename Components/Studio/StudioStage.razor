@@ -141,7 +141,7 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <MudTooltip Text="Undo last edit or frame action (Ctrl+Z)">
+                <MudTooltip Text="Undo last canvas edit (Ctrl+Z)">
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Default"
                                Size="Size.Small"
@@ -492,31 +492,6 @@
     private object? BuildCanvasPayload(bool includeGridData)
     {
         var mode = StudioState.CurrentProjectMode;
-        string?[]? onionGlyphs = null;
-        string[]? onionColors = null;
-
-        if (StudioState.OnionSkinningEnabled && !StudioState.IsPlaying && StudioState.PreviousFrame is { } prev)
-        {
-            if (mode == ProjectMode.Ascii)
-            {
-                var prevAscii = FrameSerialization.DeserializeAscii(
-                    prev.AsciiContent,
-                    MediaConversionService.BuildAsciiTextAndHtml);
-                if (prevAscii is not null)
-                {
-                    (onionGlyphs, onionColors) = FlattenAscii(prevAscii);
-                }
-            }
-            else
-            {
-                var prevGrid = FrameSerialization.DeserializePixelGrid(prev.AsciiContent)
-                    ?? MediaConversionService.DecodePngBase64ToHexGrid(prev.PixelDataBase64);
-                if (prevGrid is not null)
-                {
-                    onionColors = FlattenPixelGrid(prevGrid);
-                }
-            }
-        }
 
         if (mode == ProjectMode.Ascii && StudioState.CurrentAscii is { } ascii)
         {
@@ -535,8 +510,6 @@
                 rows = ascii.Rows,
                 glyphs,
                 colors,
-                onionGlyphs,
-                onionColors,
                 showGrid = false,
                 fontSizePx = _asciiFontSizePx,
                 zoomPercent = StudioState.ZoomPercent,
@@ -560,8 +533,6 @@
                 rows = pixel.Height,
                 glyphs = (string?[]?)null,
                 colors,
-                onionGlyphs = (string?[]?)null,
-                onionColors,
                 showGrid = StudioState.ShowGrid,
                 fontSizePx = _asciiFontSizePx,
                 zoomPercent = StudioState.ZoomPercent,

@@ -5,28 +5,19 @@ using Pixcii.Data.Models;
 
 namespace Pixcii.Services;
 
-public sealed record RecoveryFrameDto(
-    int OrderIndex,
-    string? AsciiContent,
-    int DurationMs
-);
-
 public sealed record RecoveryDraft(
     Guid? ProjectId,
     string ProjectName,
     string AuthorName,
     bool IsPublic,
     ProjectMode Mode,
-    int Fps,
     int Width,
     int Height,
     string PaletteName,
     string CharacterRamp,
     AsciiColorMode AsciiColorMode,
-    int ActiveFrameIndex,
     string? CanvasAsciiJson,
     string? CanvasPixelJson,
-    List<RecoveryFrameDto> Frames,
     DateTime SavedAtUtc,
     bool LightBackground = false,
     double FontAspectRatio = 0.50,
@@ -95,11 +86,6 @@ public sealed class AutosaveService : IDisposable
         {
             CancelPendingTimers();
             _ = ClearDraftAsync();
-            return;
-        }
-
-        if (_studioState.IsPlaying)
-        {
             return;
         }
 
@@ -181,7 +167,7 @@ public sealed class AutosaveService : IDisposable
                 IsAutosaving = true;
                 OnStatusChanged?.Invoke();
 
-                var framesToSave = BuildFramesForPersistence();
+                var (asciiContent, pixelDataBase64) = BuildCanvasForPersistence();
                 await _projectService.UpdateProjectMetadataAsync(
                     projectId,
                     currentUser.Id,
@@ -190,13 +176,12 @@ public sealed class AutosaveService : IDisposable
                     _studioState.CurrentProjectMode,
                     _studioState.CanvasWidth,
                     _studioState.CanvasHeight,
-                    _studioState.Fps,
                     _conversionService.SelectedPaletteName,
                     _conversionService.CurrentRamp,
                     _studioState.IsPublic,
+                    asciiContent,
+                    pixelDataBase64,
                     token);
-
-                await _projectService.SaveFramesAsync(projectId, currentUser.Id, framesToSave, token);
 
                 LastAutosavedAtUtc = DateTime.UtcNow;
                 _studioState.MarkSaved();
@@ -277,12 +262,10 @@ public sealed class AutosaveService : IDisposable
 
         _studioState.ResetForNewProject();
         _studioState.SetLoadedProjectId(draft.ProjectId, draft.OwnerId);
-        _studioState.SetFps(Math.Clamp(draft.Fps, 1, 24));
         _studioState.SetProjectMetadata(
             draft.ProjectName,
             draft.Width,
             draft.Height,
-            draft.Fps,
             draft.Mode,
             draft.AuthorName,
             draft.IsPublic);
@@ -299,37 +282,19 @@ public sealed class AutosaveService : IDisposable
             fontAspectRatio: draft.FontAspectRatio,
             edgeAware: draft.EdgeAware);
 
-        var frames = draft.Frames
-            .OrderBy(f => f.OrderIndex)
-            .Select(f => new ArtFrame
-            {
-                Id = Guid.NewGuid(),
-                StudioProjectId = draft.ProjectId ?? Guid.Empty,
-                OrderIndex = f.OrderIndex,
-                AsciiContent = f.AsciiContent,
-                PixelDataBase64 = null,
-                DurationMs = f.DurationMs
-            })
-            .ToList();
-
-        if (frames.Count > 0)
-        {
-            _studioState.ReplaceFrames(frames, recordUndo: false, activeFrameIndex: draft.ActiveFrameIndex);
-        }
-
         AsciiResult? restoredAscii = null;
         PixelArtResult? restoredPixel = null;
 
         if (draft.Mode == ProjectMode.Ascii && !string.IsNullOrWhiteSpace(draft.CanvasAsciiJson))
         {
-            restoredAscii = FrameSerialization.DeserializeAscii(
+            restoredAscii = CanvasSerialization.DeserializeAscii(
                 draft.CanvasAsciiJson,
                 MediaConversionService.BuildAsciiTextAndHtml,
                 draft.AsciiColorMode);
         }
         else if (draft.Mode == ProjectMode.PixelArt && !string.IsNullOrWhiteSpace(draft.CanvasPixelJson))
         {
-            var grid = FrameSerialization.DeserializePixelGrid(draft.CanvasPixelJson);
+            var grid = CanvasSerialization.DeserializePixelGrid(draft.CanvasPixelJson);
             if (grid is not null)
             {
                 restoredPixel = MediaConversionService.CreatePixelArtFromHexGrid(grid);
@@ -347,15 +312,11 @@ public sealed class AutosaveService : IDisposable
     private RecoveryDraft BuildDraft()
     {
         var canvasAsciiJson = _studioState.CurrentAscii is not null
-            ? FrameSerialization.SerializeAscii(_studioState.CurrentAscii, _conversionService.AsciiColorMode)
+            ? CanvasSerialization.SerializeAscii(_studioState.CurrentAscii, _conversionService.AsciiColorMode)
             : null;
         var canvasPixelJson = _studioState.CurrentPixel is not null
-            ? FrameSerialization.SerializePixelGrid(_studioState.CurrentPixel.HexGrid)
+            ? CanvasSerialization.SerializePixelGrid(_studioState.CurrentPixel.HexGrid)
             : null;
-
-        var frames = _studioState.Frames
-            .Select(f => new RecoveryFrameDto(f.OrderIndex, f.AsciiContent, f.DurationMs))
-            .ToList();
 
         return new RecoveryDraft(
             ProjectId: _studioState.LoadedProjectId,
@@ -363,16 +324,13 @@ public sealed class AutosaveService : IDisposable
             AuthorName: _studioState.AuthorName,
             IsPublic: _studioState.IsPublic,
             Mode: _studioState.CurrentProjectMode,
-            Fps: _studioState.Fps,
             Width: _studioState.CanvasWidth,
             Height: _studioState.CanvasHeight,
             PaletteName: _conversionService.SelectedPaletteName,
             CharacterRamp: _conversionService.CurrentRamp,
             AsciiColorMode: _conversionService.AsciiColorMode,
-            ActiveFrameIndex: _studioState.ActiveFrameIndex,
             CanvasAsciiJson: canvasAsciiJson,
             CanvasPixelJson: canvasPixelJson,
-            Frames: frames,
             SavedAtUtc: DateTime.UtcNow,
             LightBackground: _conversionService.LightBackground,
             FontAspectRatio: _conversionService.FontAspectRatio,
@@ -380,23 +338,17 @@ public sealed class AutosaveService : IDisposable
             OwnerId: _studioState.LoadedProjectOwnerId);
     }
 
-    private List<ArtFrame> BuildFramesForPersistence()
+    private (string? AsciiContent, string? PixelDataBase64) BuildCanvasForPersistence()
     {
-        if (_studioState.Frames.Count > 0)
-        {
-            return _studioState.Frames.ToList();
-        }
-
-        var durationMs = Math.Max(40, 1000 / _studioState.Fps);
         if (_studioState.CurrentProjectMode == ProjectMode.Ascii && _studioState.CurrentAscii is not null)
         {
-            return [FrameSerialization.ToArtFrame(_studioState.CurrentAscii, 0, durationMs)];
+            return (CanvasSerialization.SerializeAscii(_studioState.CurrentAscii, _conversionService.AsciiColorMode), null);
         }
         if (_studioState.CurrentProjectMode == ProjectMode.PixelArt && _studioState.CurrentPixel is not null)
         {
-            return [FrameSerialization.ToPixelArtFrame(_studioState.CurrentPixel.HexGrid, 0, durationMs)];
+            return (CanvasSerialization.SerializePixelGrid(_studioState.CurrentPixel.HexGrid), _studioState.CurrentPixel.Base64Png);
         }
-        return [];
+        return (null, null);
     }
 
     private void CancelPendingTimers()

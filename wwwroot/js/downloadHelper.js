@@ -82,6 +82,15 @@ window.pixciiInput = (() => {
 
     async function sendFile(file, dotNetRef) {
         if (!file || !dotNetRef) return;
+        if (file.type.toLowerCase() === "image/gif" || /\.gif$/i.test(file.name || "")) {
+            await dotNetRef.invokeMethodAsync("OnExternalImageError", "GIFs aren't supported. Please use a PNG, JPG, or WebP image.");
+            return;
+        }
+        const supportedTypes = ["image/png", "image/jpeg", "image/webp"];
+        if (!supportedTypes.includes(file.type.toLowerCase()) && !/\.(png|jpe?g|webp)$/i.test(file.name || "")) {
+            await dotNetRef.invokeMethodAsync("OnExternalImageError", "Please use a PNG, JPG, or WebP image.");
+            return;
+        }
         if (file.size > MAX_BYTES) {
             await dotNetRef.invokeMethodAsync("OnExternalImageError", "Image exceeds the 5 MB limit.");
             return;
@@ -156,7 +165,12 @@ window.pixciiInput = (() => {
                 if (!files || files.length === 0) return;
 
                 const imageFile = Array.from(files).find((f) => f.type.startsWith("image/")) || files[0];
-                if (!imageFile.type.startsWith("image/") && !/\.(png|jpe?g|webp|gif|bmp)$/i.test(imageFile.name)) {
+                if (imageFile.type.toLowerCase() === "image/gif" || /\.gif$/i.test(imageFile.name || "")) {
+                    dotNetRef.invokeMethodAsync("OnExternalImageError", "GIFs aren't supported. Please use a PNG, JPG, or WebP image.");
+                    return;
+                }
+                if (!["image/png", "image/jpeg", "image/webp"].includes(imageFile.type.toLowerCase()) &&
+                    !/\.(png|jpe?g|webp)$/i.test(imageFile.name || "")) {
                     dotNetRef.invokeMethodAsync("OnExternalImageError", "Drop a PNG, JPG, or WebP image file.");
                     return;
                 }
@@ -266,16 +280,6 @@ window.pixciiShortcuts = (() => {
                 }
 
                 if (e.ctrlKey || e.metaKey || e.altKey) {
-                    return;
-                }
-
-                if (e.code === "Space") {
-                    const tag = e.target?.tagName;
-                    if (tag === "BUTTON" || tag === "A" || e.target?.getAttribute?.("role") === "button") {
-                        return;
-                    }
-                    e.preventDefault();
-                    void activeRef.invokeMethodAsync("OnKeyboardShortcut", "togglePlay");
                     return;
                 }
 

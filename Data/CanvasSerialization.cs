@@ -1,20 +1,10 @@
 using System.Text.Json;
-using Pixcii.Data.Models;
-
 namespace Pixcii.Data;
 
-public enum AnimationFxPreset
-{
-    GlitchVhs = 0,
-    WaveWobble = 1,
-    PulseBreathing = 2,
-    Bounce = 3
-}
-
 /// <summary>
-/// Serializable frame payload for ASCII frames stored in ArtFrame.AsciiContent.
+/// Serializable ASCII canvas payload. The JSON shape remains compatible with existing projects.
 /// </summary>
-public sealed record AsciiFramePayload(
+public sealed record AsciiCanvasPayload(
     int Columns,
     int Rows,
     AsciiColorMode ColorMode,
@@ -24,15 +14,15 @@ public sealed record AsciiFramePayload(
 );
 
 /// <summary>
-/// Serializable grid payload for Pixel Art frames stored in ArtFrame.AsciiContent.
+/// Serializable pixel grid payload. The JSON shape remains compatible with existing projects.
 /// </summary>
-public sealed record PixelFramePayload(
+public sealed record PixelCanvasPayload(
     int Width,
     int Height,
     string[] FlatHexColors
 );
 
-public static class FrameSerialization
+public static class CanvasSerialization
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -54,7 +44,7 @@ public static class FrameSerialization
             }
         }
 
-        var payload = new AsciiFramePayload(
+        var payload = new AsciiCanvasPayload(
             result.Columns,
             result.Rows,
             colorMode,
@@ -77,7 +67,7 @@ public static class FrameSerialization
 
         try
         {
-            var payload = JsonSerializer.Deserialize<AsciiFramePayload>(content, JsonOpts);
+            var payload = JsonSerializer.Deserialize<AsciiCanvasPayload>(content, JsonOpts);
             if (payload is not null && payload.Columns > 0 && payload.Rows > 0)
             {
                 var grid = new AsciiCell[payload.Rows, payload.Columns];
@@ -144,7 +134,7 @@ public static class FrameSerialization
             }
         }
 
-        return JsonSerializer.Serialize(new PixelFramePayload(width, height, flat), JsonOpts);
+        return JsonSerializer.Serialize(new PixelCanvasPayload(width, height, flat), JsonOpts);
     }
 
     public static string SerializePixelGrid(PixelArtResult result)
@@ -159,7 +149,7 @@ public static class FrameSerialization
 
         try
         {
-            var payload = JsonSerializer.Deserialize<PixelFramePayload>(json, JsonOpts);
+            var payload = JsonSerializer.Deserialize<PixelCanvasPayload>(json, JsonOpts);
             if (payload is null || payload.Width <= 0 || payload.Height <= 0)
             {
                 return null;
@@ -184,24 +174,4 @@ public static class FrameSerialization
         }
     }
 
-    public static ArtFrame ToArtFrame(AsciiResult ascii, int orderIndex, int durationMs) => new()
-    {
-        Id = Guid.NewGuid(),
-        OrderIndex = orderIndex,
-        AsciiContent = SerializeAscii(ascii),
-        PixelDataBase64 = null,
-        DurationMs = durationMs
-    };
-
-    public static ArtFrame ToArtFrame(PixelArtResult pixel, int orderIndex, int durationMs) =>
-        ToPixelArtFrame(pixel.HexGrid, orderIndex, durationMs);
-
-    public static ArtFrame ToPixelArtFrame(string[,] hexGrid, int orderIndex, int durationMs) => new()
-    {
-        Id = Guid.NewGuid(),
-        OrderIndex = orderIndex,
-        AsciiContent = SerializePixelGrid(hexGrid),
-        PixelDataBase64 = null,
-        DurationMs = durationMs
-    };
 }
