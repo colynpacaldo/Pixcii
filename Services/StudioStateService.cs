@@ -9,7 +9,6 @@ public sealed class StudioStateService
     public event Action<int>? OnFrameSelected;
     private Func<Task>? _saveHandler;
     private Func<Task>? _newProjectHandler;
-    private Func<Task>? _deleteProjectHandler;
 
     private readonly List<ArtFrame> _frames = [];
 
@@ -17,7 +16,9 @@ public sealed class StudioStateService
     public bool QuickPaintEnabled { get; private set; }
     public bool ToolRailExpanded { get; private set; }
     public StudioTool ActiveTool { get; private set; } = StudioTool.Pencil;
-    public CanvasMetadata Metadata { get; private set; } = new("Untitled Sprite", 64, 32, 8, CanvasMode.Ascii);
+    public string ProjectName { get; private set; } = "Untitled Sprite";
+    public int CanvasWidth { get; private set; } = 64;
+    public int CanvasHeight { get; private set; } = 32;
     public string PrimaryColor { get; private set; } = "#E5A030";
     public char ActiveAsciiGlyph { get; private set; } = '@';
     public int ZoomPercent { get; private set; } = 100;
@@ -76,9 +77,9 @@ public sealed class StudioStateService
         }
     }
 
-    public void SetMode(CanvasMode mode)
+    public void SetMode(ProjectMode mode)
     {
-        Metadata = Metadata with { Mode = mode };
+        CurrentProjectMode = mode;
         NotifyStateChanged();
     }
 
@@ -118,27 +119,23 @@ public sealed class StudioStateService
         CurrentAscii = ascii;
         CurrentPixel = pixel;
 
-        var width = mode == ProjectMode.Ascii
-            ? ascii?.Columns ?? Metadata.Width
-            : pixel?.Width ?? Metadata.Width;
-        var height = mode == ProjectMode.Ascii
-            ? ascii?.Rows ?? Metadata.Height
-            : pixel?.Height ?? Metadata.Height;
-
-        Metadata = Metadata with
-        {
-            Width = width,
-            Height = height,
-            Fps = Fps,
-            Mode = mode == ProjectMode.Ascii ? CanvasMode.Ascii : CanvasMode.Pixel
-        };
+        CanvasWidth = mode == ProjectMode.Ascii
+            ? ascii?.Columns ?? CanvasWidth
+            : pixel?.Width ?? CanvasWidth;
+        CanvasHeight = mode == ProjectMode.Ascii
+            ? ascii?.Rows ?? CanvasHeight
+            : pixel?.Height ?? CanvasHeight;
 
         NotifyStateChanged();
     }
 
-    public void SetProjectMetadata(string title, int width, int height, int fps, CanvasMode mode)
+    public void SetProjectMetadata(string title, int width, int height, int fps, ProjectMode mode)
     {
-        Metadata = new CanvasMetadata(title, width, height, Math.Clamp(fps, 1, 24), mode);
+        ProjectName = title;
+        CanvasWidth = width;
+        CanvasHeight = height;
+        Fps = Math.Clamp(fps, 1, 24);
+        CurrentProjectMode = mode;
         NotifyStateChanged();
     }
 
@@ -156,7 +153,10 @@ public sealed class StudioStateService
         OnionSkinningEnabled = false;
         QuickPaintEnabled = false;
         HasUnsavedChanges = false;
-        Metadata = new CanvasMetadata("Untitled Sprite", 64, 32, 8, CanvasMode.Ascii);
+        CurrentProjectMode = ProjectMode.Ascii;
+        ProjectName = "Untitled Sprite";
+        CanvasWidth = 64;
+        CanvasHeight = 32;
         NotifyStateChanged();
     }
 
@@ -194,10 +194,6 @@ public sealed class StudioStateService
     public void RegisterNewProjectHandler(Func<Task>? handler) => _newProjectHandler = handler;
 
     public Task RequestNewProjectAsync() => _newProjectHandler?.Invoke() ?? Task.CompletedTask;
-
-    public void RegisterDeleteProjectHandler(Func<Task>? handler) => _deleteProjectHandler = handler;
-
-    public Task RequestDeleteProjectAsync() => _deleteProjectHandler?.Invoke() ?? Task.CompletedTask;
 
     // -------------------------------------------------------------------------
     // Frame Management Actions
@@ -365,7 +361,6 @@ public sealed class StudioStateService
     public void SetFps(int fps)
     {
         Fps = Math.Clamp(fps, 1, 24);
-        Metadata = Metadata with { Fps = Fps };
 
         var durationMs = Math.Max(40, 1000 / Fps);
         foreach (var frame in _frames)

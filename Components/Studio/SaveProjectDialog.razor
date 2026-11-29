@@ -68,12 +68,12 @@
 
     [Parameter] public string InitialTitle { get; set; } = "Untitled Sprite";
     [Parameter] public string InitialAuthorName { get; set; } = "Classmate";
-    [Parameter] public bool InitialIsPublic { get; set; } = true;
+    [Parameter] public bool InitialIsPublic { get; set; }
     [Parameter] public bool AllowSaveAsCopy { get; set; }
 
     private string _title = string.Empty;
     private string _authorName = string.Empty;
-    private bool _isPublic = true;
+    private bool _isPublic;
 
     protected override void OnInitialized()
     {

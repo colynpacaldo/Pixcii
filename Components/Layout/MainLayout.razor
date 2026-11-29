@@ -36,21 +36,21 @@
         {
             <div class="mx-4 hidden h-4 w-px bg-[#2d2d2d] md:block"></div>
             <div class="hidden items-center gap-2.5 rounded-[6px] border border-[#2d2d2d] bg-[#212121] px-3 py-1 md:flex">
-                <span class="max-w-[180px] truncate text-xs text-[#eae6df]">@StudioState.Metadata.ProjectName</span>
+                <span class="max-w-[180px] truncate text-xs text-[#eae6df]">@StudioState.ProjectName</span>
                 @if (StudioState.HasUnsavedChanges)
                 {
                     <span class="h-1.5 w-1.5 rounded-full bg-[#e5a030]" title="Unsaved changes"></span>
                 }
                 <span class="text-[#5a5752]">|</span>
-                <span class="font-mono text-[11px] text-[#96928b]">@StudioState.Metadata.Width&times;@StudioState.Metadata.Height</span>
+                <span class="font-mono text-[11px] text-[#96928b]">@StudioState.CanvasWidth&times;@StudioState.CanvasHeight</span>
                 <span class="text-[#5a5752]">|</span>
-                <span class="font-mono text-[11px] text-[#96928b]">@StudioState.Metadata.Fps FPS</span>
+                <span class="font-mono text-[11px] text-[#96928b]">@StudioState.Fps FPS</span>
             </div>
         }
 
         <MudSpacer />
 
-        @* Navigation *@
+        @* Navigation (Phase 4: re-enable Gallery link once auth exists) *@
         <div class="flex items-center gap-1.5">
             <MudButton Variant="@(!IsGalleryRoute ? Variant.Outlined : Variant.Text)"
                        Color="Color.Inherit"
@@ -59,14 +59,6 @@
                        Class="@(!IsGalleryRoute ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]")"
                        Href="/studio">
                 Studio
-            </MudButton>
-            <MudButton Variant="@(IsGalleryRoute ? Variant.Outlined : Variant.Text)"
-                       Color="Color.Inherit"
-                       Size="Size.Small"
-                       StartIcon="@Icons.Material.Outlined.GridView"
-                       Class="@(IsGalleryRoute ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]")"
-                       Href="/gallery">
-                Gallery
             </MudButton>
         </div>
 
@@ -93,19 +85,6 @@
                     Save
                 </MudButton>
 
-                @if (StudioState.LoadedProjectId.HasValue)
-                {
-                    <MudTooltip Text="Delete saved project">
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Error"
-                                   Size="Size.Small"
-                                   StartIcon="@Icons.Material.Outlined.DeleteOutline"
-                                   OnClick="HandleDeleteProjectAsync">
-                            Delete
-                        </MudButton>
-                    </MudTooltip>
-                }
-
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Primary"
                            Size="Size.Small"
@@ -128,7 +107,7 @@
             var sizeUnit = StudioState.CurrentProjectMode == ProjectMode.Ascii ? "chars" : "px";
             <footer class="flex h-7 shrink-0 items-center justify-between border-t border-[#2d2d2d] bg-[#1b1b1b] px-4 text-[11px] text-[#96928b]">
                 <div class="flex items-center gap-4">
-                    <span>Canvas <span class="font-mono text-[#eae6df]">@StudioState.Metadata.Width&times;@StudioState.Metadata.Height @sizeUnit</span></span>
+                    <span>Canvas <span class="font-mono text-[#eae6df]">@StudioState.CanvasWidth&times;@StudioState.CanvasHeight @sizeUnit</span></span>
                     <span class="hidden sm:inline">Tool <span class="font-mono text-[#eae6df]">@FormatToolName(StudioState.ActiveTool)</span></span>
                     <span class="hidden md:inline">Frames <span class="font-mono text-[#eae6df]">@StudioState.Frames.Count</span></span>
                     @if (StudioState.CurrentProjectMode == ProjectMode.PixelArt)
@@ -168,8 +147,6 @@
 
     private Task HandleSaveAsync() => StudioState.RequestSaveAsync();
 
-    private Task HandleDeleteProjectAsync() => StudioState.RequestDeleteProjectAsync();
-
     private async Task HandleExportAsync()
     {
         var options = new DialogOptions
@@ -193,7 +170,6 @@
         StudioTool.AsciiBrush => "ASCII brush",
         StudioTool.FillBucket => "Fill",
         StudioTool.Eyedropper => "Picker",
-        StudioTool.Marquee => "Select",
         _ => tool.ToString()
     };
 

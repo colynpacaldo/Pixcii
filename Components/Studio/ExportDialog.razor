@@ -140,7 +140,6 @@
                                                 Outlined="true"
                                                 SelectionMode="SelectionMode.SingleSelection"
                                                 Size="Size.Small">
-                                    <MudToggleItem Value="@("csharp")" Text="C# console" />
                                     <MudToggleItem Value="@("json")" Text="JSON" />
                                     <MudToggleItem Value="@("txt")" Text="Raw .txt" />
                                     <MudToggleItem Value="@("html")" Text="HTML" />
@@ -204,15 +203,15 @@
     private SpritesheetExportResult? _sheetResult;
     private string? _sheetPreviewUrl;
 
-    private string _codeFormat = "csharp";
+    private string _codeFormat = "json";
     private string _generatedCodeText = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
         _mode = StudioState.CurrentProjectMode;
         _fps = StudioState.Fps;
-        _codeFormat = _mode == ProjectMode.Ascii ? "csharp" : "json";
-        _baseFileName = Path.GetFileNameWithoutExtension(StudioState.Metadata.ProjectName);
+        _codeFormat = "json";
+        _baseFileName = Path.GetFileNameWithoutExtension(StudioState.ProjectName);
         if (string.IsNullOrWhiteSpace(_baseFileName))
         {
             _baseFileName = "pixcii-art";
@@ -317,7 +316,6 @@
     {
         _generatedCodeText = _codeFormat switch
         {
-            "csharp" => ExportService.GenerateCSharpConsoleSnippet(_frames, _fps, _baseFileName),
             "json" => ExportService.GenerateJsonFrameData(_frames, _mode, _fps, _baseFileName),
             "txt" => ExportService.GenerateRawAsciiText(_frames),
             "html" => ExportService.GenerateStandaloneAsciiHtml(_frames, _fps, _baseFileName),
@@ -353,7 +351,6 @@
         if (string.IsNullOrEmpty(_generatedCodeText)) return;
         var (ext, mime) = _codeFormat switch
         {
-            "csharp" => ("cs", "text/plain;charset=utf-8"),
             "json" => ("json", "application/json;charset=utf-8"),
             "html" => ("html", "text/html;charset=utf-8"),
             _ => ("txt", "text/plain;charset=utf-8")

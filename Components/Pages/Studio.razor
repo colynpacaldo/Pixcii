@@ -428,27 +428,6 @@
                                    class="px-control h-8 w-8 cursor-pointer rounded-[4px] border border-[#3e3e3e] bg-[#181818] p-0.5" />
                             <span class="font-mono text-[11px] text-[#96928b]">@StudioState.PrimaryColor</span>
                         </div>
-
-                        @if (HasMarqueeSelection)
-                        {
-                            <div class="mx-1 h-4 w-px bg-[#2d2d2d]"></div>
-                            <span class="font-mono text-[11px] text-[#e5a030]">@GetMarqueeLabel()</span>
-                            <button type="button"
-                                    @onclick="FillMarqueeSelection"
-                                    class="px-btn border border-[#3e3e3e] bg-[#262626] px-2.5 text-xs text-[#eae6df] hover:bg-[#2e2e2e] cursor-pointer">
-                                Fill selection
-                            </button>
-                            <button type="button"
-                                    @onclick="DeleteMarqueeSelectionAsync"
-                                    class="px-btn border border-[#c95a52]/50 bg-[#262626] px-2.5 text-xs text-[#e07a72] hover:bg-[#c95a52]/15 cursor-pointer">
-                                Delete selection
-                            </button>
-                            <button type="button"
-                                    @onclick="ClearMarqueeSelection"
-                                    class="px-btn border border-[#2d2d2d] bg-[#262626] px-2 text-xs text-[#96928b] hover:text-[#eae6df] cursor-pointer">
-                                Deselect
-                            </button>
-                        }
                     </div>
 
                     <div class="flex items-center gap-2">
@@ -511,21 +490,6 @@
                                 <pre class="relative z-10 m-0 font-mono leading-[1.15] select-text whitespace-pre"
                                      style="@($"font-size: {_asciiFontSizePx}px;")">@((MarkupString)_asciiResult.ColoredHtml)</pre>
                             }
-
-                            @if (StudioState.QuickPaintEnabled && HasMarqueeSelection)
-                            {
-                                var bounds = GetNormalizedMarqueeBounds(_asciiResult.Rows, _asciiResult.Columns);
-                                if (bounds is { } b)
-                                {
-                                    var leftPct = (b.MinCol * 100.0 / _asciiResult.Columns).ToString("0.###", CultureInfo.InvariantCulture);
-                                    var topPct = (b.MinRow * 100.0 / _asciiResult.Rows).ToString("0.###", CultureInfo.InvariantCulture);
-                                    var widthPct = ((b.MaxCol - b.MinCol + 1) * 100.0 / _asciiResult.Columns).ToString("0.###", CultureInfo.InvariantCulture);
-                                    var heightPct = ((b.MaxRow - b.MinRow + 1) * 100.0 / _asciiResult.Rows).ToString("0.###", CultureInfo.InvariantCulture);
-                                    <div class="pointer-events-none absolute z-20 border border-dashed border-[#e5a030] bg-[#e5a030]/10"
-                                         style="@($"left: {leftPct}%; top: {topPct}%; width: {widthPct}%; height: {heightPct}%;")">
-                                    </div>
-                                }
-                            }
                         </div>
                     </div>
                 }
@@ -576,21 +540,6 @@
                                     }
                                 }
                             </div>
-
-                            @if (HasMarqueeSelection)
-                            {
-                                var bounds = GetNormalizedMarqueeBounds(_pixelResult.Height, _pixelResult.Width);
-                                if (bounds is { } b)
-                                {
-                                    var leftPct = (b.MinCol * 100.0 / _pixelResult.Width).ToString("0.###", CultureInfo.InvariantCulture);
-                                    var topPct = (b.MinRow * 100.0 / _pixelResult.Height).ToString("0.###", CultureInfo.InvariantCulture);
-                                    var widthPct = ((b.MaxCol - b.MinCol + 1) * 100.0 / _pixelResult.Width).ToString("0.###", CultureInfo.InvariantCulture);
-                                    var heightPct = ((b.MaxRow - b.MinRow + 1) * 100.0 / _pixelResult.Height).ToString("0.###", CultureInfo.InvariantCulture);
-                                    <div class="pointer-events-none absolute z-40 border border-dashed border-[#e5a030] bg-[#e5a030]/15"
-                                         style="@($"left: {leftPct}%; top: {topPct}%; width: {widthPct}%; height: {heightPct}%;")">
-                                    </div>
-                                }
-                            }
                         }
                     </div>
                 }
@@ -627,14 +576,13 @@
         (StudioTool.Eraser, "Eraser", Icons.Material.Outlined.AutoFixOff),
         (StudioTool.AsciiBrush, "ASCII brush", Icons.Material.Outlined.TextFields),
         (StudioTool.FillBucket, "Fill", Icons.Material.Outlined.FormatColorFill),
-        (StudioTool.Eyedropper, "Picker", Icons.Material.Outlined.Colorize),
-        (StudioTool.Marquee, "Select", Icons.Material.Outlined.SelectAll)
+        (StudioTool.Eyedropper, "Picker", Icons.Material.Outlined.Colorize)
     ];
 
     private Guid? _loadedProjectId;
     private string _projectTitle = "Untitled Sprite";
     private string _authorName = "Classmate";
-    private bool _isPublic = true;
+    private bool _isPublic;
     private ProjectMode _mode = ProjectMode.Ascii;
     private byte[]? _sourceBytes;
     private string _sourceFileName = "sample-synthwave.png";
@@ -659,8 +607,6 @@
     private AsciiResult? _asciiResult;
     private PixelArtResult? _pixelResult;
 
-    private (int Row, int Col)? _marqueeStart;
-    private (int Row, int Col)? _marqueeEnd;
     private readonly List<UndoSnapshot> _undoStack = [];
 
     private CancellationTokenSource? _debounceCts;
@@ -674,8 +620,6 @@
         Math.Abs(_contrast - 1.0f) > 0.01f ||
         _invertBrightness;
 
-    private bool HasMarqueeSelection => _marqueeStart.HasValue && _marqueeEnd.HasValue;
-
     private string[] ActivePaletteColors =>
         _palettes.FirstOrDefault(p => p.Id == _selectedPaletteId)?.HexColors ?? ["#0F380F", "#306230", "#8BAC0F", "#9BBC0F"];
 
@@ -685,7 +629,6 @@
         StudioState.OnFrameSelected += HandleFrameSelected;
         StudioState.RegisterSaveHandler(OpenSaveDialogAsync);
         StudioState.RegisterNewProjectHandler(StartNewProjectWithConfirmAsync);
-        StudioState.RegisterDeleteProjectHandler(DeleteLoadedProjectWithConfirmAsync);
 
         _palettes = await ProjectService.GetPalettesAsync();
         if (_palettes.Count > 0)
@@ -718,7 +661,7 @@
         _loadedProjectId = null;
         _projectTitle = "Untitled Sprite";
         _authorName = "Classmate";
-        _isPublic = true;
+        _isPublic = false;
         _mode = ProjectMode.Ascii;
         _asciiWidth = 64;
         _pixelGridSize = 32;
@@ -730,7 +673,6 @@
         _asciiColorMode = AsciiColorMode.FullColorHtml;
         _asciiResult = null;
         _pixelResult = null;
-        ClearMarqueeSelection();
         _undoStack.Clear();
 
         StudioState.ResetForNewProject();
@@ -741,7 +683,6 @@
     {
         _sourceBytes = MediaConversionService.CreateSampleArtworkPng(128);
         _sourceFileName = "sample-synthwave.png";
-        ClearMarqueeSelection();
         await RunConversionAsync(CancellationToken.None);
     }
 
@@ -766,7 +707,6 @@
 
             _sourceBytes = ms.ToArray();
             _sourceFileName = file.Name;
-            ClearMarqueeSelection();
             _undoStack.Clear();
             await RunConversionAsync(CancellationToken.None);
             StudioState.MarkDirty();
@@ -803,9 +743,8 @@
         }
 
         _mode = mode;
-        ClearMarqueeSelection();
         _undoStack.Clear();
-        StudioState.SetMode(mode == ProjectMode.Ascii ? CanvasMode.Ascii : CanvasMode.Pixel);
+        StudioState.SetMode(mode);
 
         if (_sourceBytes is not null && _sourceBytes.Length > 0)
         {
@@ -1026,9 +965,6 @@
                 Snackbar.Add($"Picked '{picked.Glyph}' · {picked.HexColor}", Severity.Info);
                 return;
             }
-            case StudioTool.Marquee:
-                UpdateMarqueePoint(row, col);
-                return;
             case StudioTool.Eraser:
                 PushUndoSnapshot();
                 _asciiResult.Grid[row, col] = new AsciiCell(' ', "#EAE6DF");
@@ -1072,9 +1008,6 @@
                 }
                 return;
             }
-            case StudioTool.Marquee:
-                UpdateMarqueePoint(row, col);
-                return;
             case StudioTool.Eraser:
                 PushUndoSnapshot();
                 _pixelResult.HexGrid[row, col] = string.Empty;
@@ -1223,126 +1156,8 @@
     }
 
     // -------------------------------------------------------------------------
-    // Marquee Selection & Undo
+    // Canvas Clear & Undo
     // -------------------------------------------------------------------------
-
-    private void UpdateMarqueePoint(int row, int col)
-    {
-        if (!_marqueeStart.HasValue || (_marqueeStart != _marqueeEnd))
-        {
-            _marqueeStart = (row, col);
-            _marqueeEnd = (row, col);
-        }
-        else
-        {
-            _marqueeEnd = (row, col);
-        }
-    }
-
-    private void ClearMarqueeSelection()
-    {
-        _marqueeStart = null;
-        _marqueeEnd = null;
-    }
-
-    private (int MinRow, int MaxRow, int MinCol, int MaxCol)? GetNormalizedMarqueeBounds(int maxRows, int maxCols)
-    {
-        if (!_marqueeStart.HasValue || !_marqueeEnd.HasValue || maxRows <= 0 || maxCols <= 0)
-        {
-            return null;
-        }
-
-        var r1 = Math.Clamp(_marqueeStart.Value.Row, 0, maxRows - 1);
-        var r2 = Math.Clamp(_marqueeEnd.Value.Row, 0, maxRows - 1);
-        var c1 = Math.Clamp(_marqueeStart.Value.Col, 0, maxCols - 1);
-        var c2 = Math.Clamp(_marqueeEnd.Value.Col, 0, maxCols - 1);
-
-        return (Math.Min(r1, r2), Math.Max(r1, r2), Math.Min(c1, c2), Math.Max(c1, c2));
-    }
-
-    private string GetMarqueeLabel()
-    {
-        var maxR = _mode == ProjectMode.Ascii ? (_asciiResult?.Rows ?? 0) : (_pixelResult?.Height ?? 0);
-        var maxC = _mode == ProjectMode.Ascii ? (_asciiResult?.Columns ?? 0) : (_pixelResult?.Width ?? 0);
-        if (GetNormalizedMarqueeBounds(maxR, maxC) is not { } b)
-        {
-            return string.Empty;
-        }
-
-        return $"{b.MaxCol - b.MinCol + 1}×{b.MaxRow - b.MinRow + 1}";
-    }
-
-    private void FillMarqueeSelection()
-    {
-        if (_mode == ProjectMode.Ascii && _asciiResult is not null)
-        {
-            if (GetNormalizedMarqueeBounds(_asciiResult.Rows, _asciiResult.Columns) is not { } b) return;
-            PushUndoSnapshot();
-            for (var r = b.MinRow; r <= b.MaxRow; r++)
-            {
-                for (var c = b.MinCol; c <= b.MaxCol; c++)
-                {
-                    _asciiResult.Grid[r, c] = new AsciiCell(StudioState.ActiveAsciiGlyph, StudioState.PrimaryColor);
-                }
-            }
-            CommitAsciiCanvasEdit();
-        }
-        else if (_mode == ProjectMode.PixelArt && _pixelResult is not null)
-        {
-            if (GetNormalizedMarqueeBounds(_pixelResult.Height, _pixelResult.Width) is not { } b) return;
-            PushUndoSnapshot();
-            for (var r = b.MinRow; r <= b.MaxRow; r++)
-            {
-                for (var c = b.MinCol; c <= b.MaxCol; c++)
-                {
-                    _pixelResult.HexGrid[r, c] = StudioState.PrimaryColor;
-                }
-            }
-            CommitPixelCanvasEdit();
-        }
-    }
-
-    private async Task DeleteMarqueeSelectionAsync()
-    {
-        var confirmed = await ShowConfirmAsync(
-            "Delete selected area?",
-            $"Clear the selected {GetMarqueeLabel()} region on the current canvas?",
-            "You can undo this edit with Undo while staying on this canvas.",
-            "Delete",
-            isDestructive: true);
-
-        if (!confirmed)
-        {
-            return;
-        }
-
-        if (_mode == ProjectMode.Ascii && _asciiResult is not null)
-        {
-            if (GetNormalizedMarqueeBounds(_asciiResult.Rows, _asciiResult.Columns) is not { } b) return;
-            PushUndoSnapshot();
-            for (var r = b.MinRow; r <= b.MaxRow; r++)
-            {
-                for (var c = b.MinCol; c <= b.MaxCol; c++)
-                {
-                    _asciiResult.Grid[r, c] = new AsciiCell(' ', "#EAE6DF");
-                }
-            }
-            CommitAsciiCanvasEdit();
-        }
-        else if (_mode == ProjectMode.PixelArt && _pixelResult is not null)
-        {
-            if (GetNormalizedMarqueeBounds(_pixelResult.Height, _pixelResult.Width) is not { } b) return;
-            PushUndoSnapshot();
-            for (var r = b.MinRow; r <= b.MaxRow; r++)
-            {
-                for (var c = b.MinCol; c <= b.MaxCol; c++)
-                {
-                    _pixelResult.HexGrid[r, c] = string.Empty;
-                }
-            }
-            CommitPixelCanvasEdit();
-        }
-    }
 
     private async Task ClearCanvasWithConfirmAsync()
     {
@@ -1387,8 +1202,6 @@
             }
             CommitPixelCanvasEdit();
         }
-
-        ClearMarqueeSelection();
     }
 
     private void PushUndoSnapshot()
@@ -1445,7 +1258,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // Project Lifecycle (Load, New, Save, Delete)
+    // Project Lifecycle (Load, New, Save)
     // -------------------------------------------------------------------------
 
     private async Task LoadSavedProjectAsync(Guid projectId)
@@ -1467,7 +1280,6 @@
         _pixelResult = null;
         _sourceBytes = null;
         _sourceFileName = $"{project.Title} (saved frames)";
-        ClearMarqueeSelection();
         _undoStack.Clear();
 
         _customRamp = string.IsNullOrWhiteSpace(project.CharacterRamp) ? AsciiRamps.Standard : project.CharacterRamp;
@@ -1489,7 +1301,7 @@
             project.Width,
             project.Height,
             StudioState.Fps,
-            project.Mode == ProjectMode.Ascii ? CanvasMode.Ascii : CanvasMode.Pixel);
+            project.Mode);
 
         var loadedFrames = project.ArtFrames
             .OrderBy(f => f.OrderIndex)
@@ -1552,52 +1364,6 @@
 
         await ResetWorkspaceToFreshSampleAsync();
         Snackbar.Add("Started a new project.", Severity.Info);
-    }
-
-    private async Task DeleteLoadedProjectWithConfirmAsync()
-    {
-        if (!_loadedProjectId.HasValue)
-        {
-            return;
-        }
-
-        var confirmed = await ShowConfirmAsync(
-            $"Delete \"{_projectTitle}\"?",
-            "Are you sure you want to permanently delete this saved project?",
-            "All saved frames and reactions for this project will be removed. Any remixes will be preserved.",
-            "Delete project",
-            isDestructive: true);
-
-        if (!confirmed)
-        {
-            return;
-        }
-
-        try
-        {
-            var deleted = await ProjectService.DeleteProjectAsync(_loadedProjectId.Value);
-            if (!deleted)
-            {
-                Snackbar.Add("Project was already deleted.", Severity.Warning);
-            }
-            else
-            {
-                Snackbar.Add($"Deleted \"{_projectTitle}\".", Severity.Info);
-            }
-
-            if (ProjectId.HasValue)
-            {
-                Navigation.NavigateTo("/studio", replace: true);
-            }
-            else
-            {
-                await ResetWorkspaceToFreshSampleAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Failed to delete project: {ex.Message}", Severity.Error);
-        }
     }
 
     private async Task OpenSaveDialogAsync()
@@ -1680,7 +1446,7 @@
                 width,
                 height,
                 StudioState.Fps,
-                _mode == ProjectMode.Ascii ? CanvasMode.Ascii : CanvasMode.Pixel);
+                _mode);
             StudioState.MarkSaved();
 
             Snackbar.Add(
@@ -1854,10 +1620,6 @@
     private void OnQuickPaintToggled(bool enabled)
     {
         StudioState.SetQuickPaintEnabled(enabled);
-        if (!enabled)
-        {
-            ClearMarqueeSelection();
-        }
     }
 
     private void SelectRailTool(StudioTool tool)
@@ -1866,10 +1628,6 @@
         if (!StudioState.QuickPaintEnabled)
         {
             StudioState.SetQuickPaintEnabled(true);
-        }
-        if (tool != StudioTool.Marquee)
-        {
-            ClearMarqueeSelection();
         }
     }
 
@@ -1990,7 +1748,6 @@
         StudioState.OnFrameSelected -= HandleFrameSelected;
         StudioState.RegisterSaveHandler(null);
         StudioState.RegisterNewProjectHandler(null);
-        StudioState.RegisterDeleteProjectHandler(null);
         _debounceCts?.Cancel();
         _debounceCts?.Dispose();
     }

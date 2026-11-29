@@ -4,7 +4,6 @@
 @implements IDisposable
 @inject ProjectService ProjectService
 @inject NavigationManager Navigation
-@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <PageTitle>Pixcii — Gallery</PageTitle>
@@ -176,7 +175,7 @@
                                     }
                                 </div>
 
-                                @* Card Actions: Remix + Open + Delete *@
+                                @* Card Actions: Remix + Open *@
                                 <div class="flex items-center gap-2">
                                     <button type="button"
                                             disabled="@(_forkingProjectId == project.Id)"
@@ -192,16 +191,6 @@
                                                 @onclick="() => OpenInStudio(project.Id)"
                                                 class="px-btn flex h-8 w-8 shrink-0 items-center justify-center border border-[#3e3e3e] bg-[#262626] text-[#96928b] hover:border-[#505050] hover:bg-[#2e2e2e] hover:text-[#eae6df] cursor-pointer">
                                             <MudIcon Icon="@Icons.Material.Outlined.OpenInNew" Size="Size.Small" />
-                                        </button>
-                                    </MudTooltip>
-
-                                    <MudTooltip Text="Delete project">
-                                        <button type="button"
-                                                aria-label="@($"Delete {project.Title}")"
-                                                disabled="@(_deletingProjectId == project.Id)"
-                                                @onclick="() => DeleteProjectWithConfirmAsync(project)"
-                                                class="px-btn flex h-8 w-8 shrink-0 items-center justify-center border border-[#3e3e3e] bg-[#262626] text-[#96928b] hover:border-[#c95a52]/70 hover:bg-[#c95a52]/15 hover:text-[#e07a72] cursor-pointer">
-                                            <MudIcon Icon="@Icons.Material.Outlined.DeleteOutline" Size="Size.Small" />
                                         </button>
                                     </MudTooltip>
                                 </div>
@@ -233,7 +222,6 @@
     private string _remixAuthorName = "Classmate";
     private bool _isLoading = true;
     private Guid? _forkingProjectId;
-    private Guid? _deletingProjectId;
 
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private CancellationTokenSource? _previewLoopCts;
@@ -349,59 +337,6 @@
         {
             Snackbar.Add($"Failed to remix project: {ex.Message}", Severity.Error);
             _forkingProjectId = null;
-        }
-    }
-
-    private async Task DeleteProjectWithConfirmAsync(StudioProject project)
-    {
-        var frameCount = GetOrderedFrames(project).Count;
-        var parameters = new DialogParameters<ConfirmDialog>
-        {
-            { x => x.Title, $"Delete \"{project.Title}\"?" },
-            { x => x.Message, "Are you sure you want to permanently delete this project from the Gallery?" },
-            { x => x.Detail, $"{frameCount} {(frameCount == 1 ? "frame" : "frames")} and all reactions will be removed. Remixes will be preserved." },
-            { x => x.ConfirmText, "Delete project" },
-            { x => x.IsDestructive, true }
-        };
-
-        var options = new DialogOptions
-        {
-            CloseOnEscapeKey = true,
-            MaxWidth = MaxWidth.ExtraSmall,
-            FullWidth = true
-        };
-
-        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Delete project", parameters, options);
-        var result = await dialog.Result;
-        if (result is not { Canceled: false, Data: true })
-        {
-            return;
-        }
-
-        _deletingProjectId = project.Id;
-        StateHasChanged();
-
-        try
-        {
-            var deleted = await ProjectService.DeleteProjectAsync(project.Id);
-            if (deleted)
-            {
-                Snackbar.Add($"Deleted \"{project.Title}\".", Severity.Info);
-                await LoadGalleryAsync();
-            }
-            else
-            {
-                Snackbar.Add("Project was already removed.", Severity.Warning);
-                await LoadGalleryAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Failed to delete project: {ex.Message}", Severity.Error);
-        }
-        finally
-        {
-            _deletingProjectId = null;
         }
     }
 
