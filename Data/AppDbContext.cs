@@ -9,10 +9,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ArtFrame> ArtFrames => Set<ArtFrame>();
     public DbSet<CustomPalette> CustomPalettes => Set<CustomPalette>();
     public DbSet<ProjectReaction> ProjectReactions => Set<ProjectReaction>();
+    public DbSet<UserAccount> Users => Set<UserAccount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<UserAccount>(entity =>
+        {
+            entity.HasIndex(u => u.NormalizedUsername).IsUnique();
+        });
 
         modelBuilder.Entity<StudioProject>(entity =>
         {
@@ -24,6 +30,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasDefaultValue(8);
 
             entity.HasIndex(p => new { p.IsPublic, p.UpdatedAt });
+            entity.HasIndex(p => p.OwnerId);
+
+            entity.HasOne(p => p.Owner)
+                .WithMany(u => u.Projects)
+                .HasForeignKey(p => p.OwnerId)
+                .OnDelete(DeleteBehavior.SetNull);
 
             // Cascade delete all ArtFrames when a StudioProject is deleted.
             entity.HasMany(p => p.ArtFrames)

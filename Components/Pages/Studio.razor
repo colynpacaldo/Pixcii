@@ -7,6 +7,7 @@
 @inject StudioStateService StudioState
 @inject StudioConversionService Conversion
 @inject AutosaveService AutosaveService
+@inject UserSessionService UserSession
 @inject NavigationManager Navigation
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -53,6 +54,7 @@
         StudioState.OnStateRestored += HandleStateRestored;
         StudioState.RegisterSaveHandler(OpenSaveDialogAsync);
         StudioState.RegisterNewProjectHandler(StartNewProjectWithConfirmAsync);
+        StudioState.RegisterDeleteProjectHandler(DeleteLoadedProjectWithConfirmAsync);
 
         await Conversion.InitializePalettesAsync();
 
@@ -128,7 +130,19 @@
 
     private async Task LoadSavedProjectAsync(Guid projectId)
     {
-        var project = await ProjectService.GetProjectWithFramesAsync(projectId);
+        var currentUser = await UserSession.GetCurrentUserAsync();
+        StudioProject? project;
+        try
+        {
+            project = await ProjectService.GetProjectWithFramesAsync(projectId, currentUser?.Id);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Snackbar.Add("This project is private. Sign in as its owner to open it.", Severity.Warning);
+            await ResetWorkspaceToFreshSampleAsync();
+            return;
+        }
+
         if (project is null)
         {
             Snackbar.Add("Project not found.", Severity.Warning);
@@ -137,7 +151,7 @@
         }
 
         StudioState.ResetForNewProject();
-        StudioState.SetLoadedProjectId(project.Id);
+        StudioState.SetLoadedProjectId(project.Id, project.OwnerId);
         StudioState.SetFps(Math.Clamp(project.Fps, 1, 24));
         StudioState.SetProjectMetadata(
             project.Title,
@@ -238,12 +252,29 @@
             return;
         }
 
+        var currentUser = await UserSession.GetCurrentUserAsync();
+        if (currentUser is null)
+        {
+            Snackbar.Add("Sign in to save your project.", Severity.Info);
+            var authOptions = new DialogOptions
+            {
+                CloseOnEscapeKey = true,
+                MaxWidth = MaxWidth.ExtraSmall,
+                FullWidth = true
+            };
+            await DialogService.ShowAsync<AuthDialog>("Account", authOptions);
+            return;
+        }
+
+        var isOwner = StudioState.LoadedProjectId.HasValue &&
+                      StudioState.LoadedProjectOwnerId == currentUser.Id;
+
         var parameters = new DialogParameters<SaveProjectDialog>
         {
             { x => x.InitialTitle, StudioState.ProjectName },
-            { x => x.InitialAuthorName, StudioState.AuthorName },
-            { x => x.InitialIsPublic, StudioState.IsPublic },
-            { x => x.AllowSaveAsCopy, StudioState.LoadedProjectId.HasValue }
+            { x => x.InitialAuthorName, currentUser.DisplayName },
+            { x => x.InitialIsPublic, isOwner && StudioState.IsPublic },
+            { x => x.AllowSaveAsCopy, isOwner }
         };
 
         var options = new DialogOptions
@@ -268,12 +299,13 @@
             var ramp = Conversion.CurrentRamp;
 
             StudioProject saved;
-            if (StudioState.LoadedProjectId.HasValue && !saveReq.SaveAsCopy)
+            if (isOwner && !saveReq.SaveAsCopy)
             {
                 saved = await ProjectService.UpdateProjectMetadataAsync(
-                    StudioState.LoadedProjectId.Value,
+                    StudioState.LoadedProjectId!.Value,
+                    currentUser.Id,
                     saveReq.Title,
-                    saveReq.AuthorName,
+                    currentUser.DisplayName,
                     StudioState.CurrentProjectMode,
                     width,
                     height,
@@ -281,13 +313,14 @@
                     paletteName,
                     ramp,
                     saveReq.IsPublic);
-                await ProjectService.SaveFramesAsync(saved.Id, framesToSave);
+                await ProjectService.SaveFramesAsync(saved.Id, currentUser.Id, framesToSave);
             }
             else
             {
                 saved = await ProjectService.CreateProjectAsync(
+                    currentUser.Id,
                     saveReq.Title,
-                    saveReq.AuthorName,
+                    currentUser.DisplayName,
                     StudioState.CurrentProjectMode,
                     width,
                     height,
@@ -298,7 +331,7 @@
                     initialFrames: framesToSave);
             }
 
-            StudioState.SetLoadedProjectId(saved.Id);
+            StudioState.SetLoadedProjectId(saved.Id, saved.OwnerId);
             StudioState.SetProjectMetadata(
                 saved.Title,
                 width,
@@ -313,7 +346,7 @@
             Snackbar.Add(
                 saved.IsPublic
                     ? $"Saved \"{saved.Title}\" to the Gallery."
-                    : $"Saved \"{saved.Title}\".",
+                    : $"Saved \"{saved.Title}\" privately.",
                 Severity.Success);
 
             if (ProjectId != saved.Id)
@@ -324,6 +357,50 @@
         catch (Exception ex)
         {
             Snackbar.Add($"Failed to save project: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task DeleteLoadedProjectWithConfirmAsync()
+    {
+        var currentUser = await UserSession.GetCurrentUserAsync();
+        if (currentUser is null || StudioState.LoadedProjectId is not { } projectId || StudioState.LoadedProjectOwnerId != currentUser.Id)
+        {
+            Snackbar.Add("Only the project owner can delete this project.", Severity.Warning);
+            return;
+        }
+
+        var confirmed = await ShowConfirmAsync(
+            $"Delete \"{StudioState.ProjectName}\"?",
+            "Are you sure you want to permanently delete this saved project?",
+            "All saved frames and reactions for this project will be removed. Any remixes will be preserved.",
+            "Delete project",
+            isDestructive: true);
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        try
+        {
+            var deleted = await ProjectService.DeleteProjectAsync(projectId, currentUser.Id);
+            Snackbar.Add(
+                deleted ? $"Deleted \"{StudioState.ProjectName}\"." : "Project was already deleted.",
+                deleted ? Severity.Info : Severity.Warning);
+
+            await AutosaveService.ClearDraftAsync();
+            if (ProjectId.HasValue)
+            {
+                Navigation.NavigateTo("/studio", replace: true);
+            }
+            else
+            {
+                await ResetWorkspaceToFreshSampleAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to delete project: {ex.Message}", Severity.Error);
         }
     }
 
@@ -499,5 +576,6 @@
         StudioState.OnStateRestored -= HandleStateRestored;
         StudioState.RegisterSaveHandler(null);
         StudioState.RegisterNewProjectHandler(null);
+        StudioState.RegisterDeleteProjectHandler(null);
     }
 }

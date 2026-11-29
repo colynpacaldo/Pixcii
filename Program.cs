@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using MudBlazor.Services;
 using Pixcii.Components;
@@ -10,6 +12,20 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddHttpClient();
+
+// Configure cookie-based authentication for Pixcii accounts.
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/studio";
+        options.Cookie.Name = "Pixcii.Auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.ExpireTimeSpan = TimeSpan.FromDays(14);
+        options.SlidingExpiration = true;
+    });
+builder.Services.AddAuthorization();
+builder.Services.AddCascadingAuthenticationState();
 
 // Register MudBlazor UI services.
 builder.Services.AddMudServices();
@@ -35,7 +51,9 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
     }
 });
 
-// Register Pixcii studio state, conversion, undo, autosave, media engine, FX, export & data services.
+// Register Pixcii studio state, auth, conversion, undo, autosave, media engine, FX, export & data services.
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddScoped<UserSessionService>();
 builder.Services.AddScoped<UndoService>();
 builder.Services.AddScoped<StudioStateService>();
 builder.Services.AddScoped<ProjectService>();
@@ -66,9 +84,71 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseHttpsRedirection();
 
 app.UseAntiforgery();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapPost("/auth/register", async (
+    RegisterRequest request,
+    AccountService accountService,
+    HttpContext httpContext,
+    CancellationToken ct) =>
+{
+    var (success, error, user) = await accountService.RegisterAsync(
+        request.Username,
+        request.DisplayName,
+        request.Password,
+        ct);
+
+    if (!success || user is null)
+    {
+        return Results.BadRequest(new { error = error ?? "Registration failed." });
+    }
+
+    var principal = AccountService.BuildClaimsPrincipal(user);
+    await httpContext.SignInAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme,
+        principal,
+        new AuthenticationProperties { IsPersistent = true });
+
+    return Results.Ok(new { user.Id, user.Username, user.DisplayName });
+});
+
+app.MapPost("/auth/login", async (
+    LoginRequest request,
+    AccountService accountService,
+    HttpContext httpContext,
+    CancellationToken ct) =>
+{
+    var (success, error, user) = await accountService.AuthenticateAsync(
+        request.Username,
+        request.Password,
+        ct);
+
+    if (!success || user is null)
+    {
+        return Results.Json(new { error = error ?? "Invalid username or password." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var principal = AccountService.BuildClaimsPrincipal(user);
+    await httpContext.SignInAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme,
+        principal,
+        new AuthenticationProperties { IsPersistent = true });
+
+    return Results.Ok(new { user.Id, user.Username, user.DisplayName });
+});
+
+app.MapPost("/auth/logout", async (HttpContext httpContext) =>
+{
+    await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.Ok();
+});
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
 app.Run();
+
+internal sealed record RegisterRequest(string Username, string DisplayName, string Password);
+internal sealed record LoginRequest(string Username, string Password);

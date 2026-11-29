@@ -19,21 +19,19 @@
                           Placeholder="Untitled sprite" />
 
             <MudTextField T="string"
-                          @bind-Value="_authorName"
+                          Value="_authorName"
                           Label="Author"
                           Variant="Variant.Outlined"
-                          Required="true"
-                          MaxLength="80"
-                          Immediate="true"
-                          Placeholder="Your name" />
+                          ReadOnly="true"
+                          HelperText="Attributed to your signed-in account" />
 
             <div class="px-well p-3">
                 <MudSwitch T="bool"
                            @bind-Value="_isPublic"
                            Color="Color.Primary"
-                           Label="Publish to Gallery" />
+                           Label="Publish to public Gallery" />
                 <div class="mt-1 text-xs text-[#96928b]">
-                    When enabled, anyone can view, react to, and remix this project in the Gallery.
+                    Private by default. Enable to let others view, react to, and remix this project in the Gallery.
                 </div>
             </div>
         </div>
@@ -45,7 +43,7 @@
         {
             <MudButton Variant="Variant.Outlined"
                        Color="Color.Default"
-                       Disabled="@(string.IsNullOrWhiteSpace(_title) || string.IsNullOrWhiteSpace(_authorName))"
+                       Disabled="@(string.IsNullOrWhiteSpace(_title))"
                        OnClick="() => Submit(asNewCopy: true)">
                 Save as copy
             </MudButton>
@@ -53,7 +51,7 @@
         <MudButton Variant="Variant.Filled"
                    Color="Color.Primary"
                    StartIcon="@Icons.Material.Outlined.Save"
-                   Disabled="@(string.IsNullOrWhiteSpace(_title) || string.IsNullOrWhiteSpace(_authorName))"
+                   Disabled="@(string.IsNullOrWhiteSpace(_title))"
                    OnClick="() => Submit(asNewCopy: false)">
             @(AllowSaveAsCopy ? "Update" : "Save")
         </MudButton>
@@ -67,7 +65,7 @@
     private IMudDialogInstance MudDialog { get; set; } = default!;
 
     [Parameter] public string InitialTitle { get; set; } = "Untitled Sprite";
-    [Parameter] public string InitialAuthorName { get; set; } = "Classmate";
+    [Parameter] public string InitialAuthorName { get; set; } = string.Empty;
     [Parameter] public bool InitialIsPublic { get; set; }
     [Parameter] public bool AllowSaveAsCopy { get; set; }
 
@@ -87,7 +85,7 @@
         MudDialog.Close(DialogResult.Ok(new SaveProjectResult(
             _title.Trim(),
             _authorName.Trim(),
-            _isPublic,
+            asNewCopy ? false : _isPublic,
             asNewCopy)));
     }
 

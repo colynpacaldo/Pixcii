@@ -30,7 +30,8 @@ public sealed record RecoveryDraft(
     DateTime SavedAtUtc,
     bool LightBackground = false,
     double FontAspectRatio = 0.50,
-    bool EdgeAware = false
+    bool EdgeAware = false,
+    Guid? OwnerId = null
 );
 
 /// <summary>
@@ -48,6 +49,7 @@ public sealed class AutosaveService : IDisposable
     private readonly StudioStateService _studioState;
     private readonly StudioConversionService _conversionService;
     private readonly ProjectService _projectService;
+    private readonly UserSessionService _userSession;
     private readonly IJSRuntime _js;
     private readonly SemaphoreSlim _dbLock = new(1, 1);
 
@@ -60,11 +62,13 @@ public sealed class AutosaveService : IDisposable
         StudioStateService studioState,
         StudioConversionService conversionService,
         ProjectService projectService,
+        UserSessionService userSession,
         IJSRuntime js)
     {
         _studioState = studioState;
         _conversionService = conversionService;
         _projectService = projectService;
+        _userSession = userSession;
         _js = js;
 
         _studioState.OnChange += HandleStudioStateChanged;
@@ -168,14 +172,21 @@ public sealed class AutosaveService : IDisposable
                     return;
                 }
 
+                var currentUser = await _userSession.GetCurrentUserAsync();
+                if (currentUser is null || _studioState.LoadedProjectOwnerId != currentUser.Id)
+                {
+                    return;
+                }
+
                 IsAutosaving = true;
                 OnStatusChanged?.Invoke();
 
                 var framesToSave = BuildFramesForPersistence();
                 await _projectService.UpdateProjectMetadataAsync(
                     projectId,
+                    currentUser.Id,
                     _studioState.ProjectName,
-                    _studioState.AuthorName,
+                    currentUser.DisplayName,
                     _studioState.CurrentProjectMode,
                     _studioState.CanvasWidth,
                     _studioState.CanvasHeight,
@@ -185,7 +196,7 @@ public sealed class AutosaveService : IDisposable
                     _studioState.IsPublic,
                     token);
 
-                await _projectService.SaveFramesAsync(projectId, framesToSave, token);
+                await _projectService.SaveFramesAsync(projectId, currentUser.Id, framesToSave, token);
 
                 LastAutosavedAtUtc = DateTime.UtcNow;
                 _studioState.MarkSaved();
@@ -228,6 +239,24 @@ public sealed class AutosaveService : IDisposable
         }
     }
 
+    public async Task FlushDraftAsync()
+    {
+        if (!_studioState.HasUnsavedChanges || _isDisposed)
+        {
+            return;
+        }
+
+        try
+        {
+            var draft = BuildDraft();
+            var json = JsonSerializer.Serialize(draft, JsonOpts);
+            await _js.InvokeVoidAsync("pixciiStorage.setItem", StorageKey, json);
+        }
+        catch
+        {
+        }
+    }
+
     public async Task ClearDraftAsync()
     {
         try
@@ -247,7 +276,7 @@ public sealed class AutosaveService : IDisposable
         ArgumentNullException.ThrowIfNull(draft);
 
         _studioState.ResetForNewProject();
-        _studioState.SetLoadedProjectId(draft.ProjectId);
+        _studioState.SetLoadedProjectId(draft.ProjectId, draft.OwnerId);
         _studioState.SetFps(Math.Clamp(draft.Fps, 1, 24));
         _studioState.SetProjectMetadata(
             draft.ProjectName,
@@ -347,7 +376,8 @@ public sealed class AutosaveService : IDisposable
             SavedAtUtc: DateTime.UtcNow,
             LightBackground: _conversionService.LightBackground,
             FontAspectRatio: _conversionService.FontAspectRatio,
-            EdgeAware: _conversionService.EdgeAware);
+            EdgeAware: _conversionService.EdgeAware,
+            OwnerId: _studioState.LoadedProjectOwnerId);
     }
 
     private List<ArtFrame> BuildFramesForPersistence()

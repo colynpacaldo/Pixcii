@@ -16,6 +16,7 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
     }
 
     public async Task<StudioProject> CreateProjectAsync(
+        Guid ownerId,
         string title,
         string authorName,
         ProjectMode mode = ProjectMode.PixelArt,
@@ -28,6 +29,11 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         IEnumerable<ArtFrame>? initialFrames = null,
         CancellationToken ct = default)
     {
+        if (ownerId == Guid.Empty)
+        {
+            throw new UnauthorizedAccessException("Sign in to save projects.");
+        }
+
         await using var db = await dbFactory.CreateDbContextAsync(ct);
 
         var now = DateTime.UtcNow;
@@ -49,6 +55,7 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         var project = new StudioProject
         {
             Id = projectId,
+            OwnerId = ownerId,
             Title = string.IsNullOrWhiteSpace(title) ? "Untitled Project" : title.Trim(),
             AuthorName = string.IsNullOrWhiteSpace(authorName) ? "Anonymous" : authorName.Trim(),
             Mode = mode,
@@ -70,28 +77,52 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
 
     public async Task<StudioProject?> GetProjectWithFramesAsync(
         Guid projectId,
+        Guid? requesterId = null,
         CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
 
-        return await db.StudioProjects
+        var project = await db.StudioProjects
             .AsNoTracking()
             .Include(p => p.ArtFrames.OrderBy(f => f.OrderIndex))
             .Include(p => p.Reactions)
             .FirstOrDefaultAsync(p => p.Id == projectId, ct);
+
+        if (project is null)
+        {
+            return null;
+        }
+
+        if (!project.IsPublic && (!requesterId.HasValue || project.OwnerId != requesterId.Value))
+        {
+            throw new UnauthorizedAccessException("This project is private.");
+        }
+
+        return project;
     }
 
     public async Task SaveFramesAsync(
         Guid projectId,
+        Guid requesterId,
         IEnumerable<ArtFrame> frames,
         CancellationToken ct = default)
     {
+        if (requesterId == Guid.Empty)
+        {
+            throw new UnauthorizedAccessException("Sign in to update projects.");
+        }
+
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         var project = await db.StudioProjects
             .FirstOrDefaultAsync(p => p.Id == projectId, ct)
             ?? throw new KeyNotFoundException($"StudioProject '{projectId}' was not found.");
+
+        if (project.OwnerId != requesterId)
+        {
+            throw new UnauthorizedAccessException("Only the project owner can update this project.");
+        }
 
         await db.ArtFrames
             .Where(f => f.StudioProjectId == projectId)
@@ -122,6 +153,7 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
 
     public async Task<StudioProject> UpdateProjectMetadataAsync(
         Guid projectId,
+        Guid requesterId,
         string title,
         string authorName,
         ProjectMode mode,
@@ -133,14 +165,24 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         bool isPublic,
         CancellationToken ct = default)
     {
+        if (requesterId == Guid.Empty)
+        {
+            throw new UnauthorizedAccessException("Sign in to update projects.");
+        }
+
         await using var db = await dbFactory.CreateDbContextAsync(ct);
 
         var project = await db.StudioProjects
             .FirstOrDefaultAsync(p => p.Id == projectId, ct)
             ?? throw new KeyNotFoundException($"StudioProject '{projectId}' was not found.");
 
+        if (project.OwnerId != requesterId)
+        {
+            throw new UnauthorizedAccessException("Only the project owner can update this project.");
+        }
+
         project.Title = string.IsNullOrWhiteSpace(title) ? "Untitled Project" : title.Trim();
-        project.AuthorName = string.IsNullOrWhiteSpace(authorName) ? "Anonymous" : authorName.Trim();
+        project.AuthorName = string.IsNullOrWhiteSpace(authorName) ? project.AuthorName : authorName.Trim();
         project.Mode = mode;
         project.Width = width;
         project.Height = height;
@@ -160,6 +202,17 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
+
+        var isPublic = await db.StudioProjects
+            .AsNoTracking()
+            .Where(p => p.Id == projectId)
+            .Select(p => p.IsPublic)
+            .FirstOrDefaultAsync(ct);
+
+        if (!isPublic)
+        {
+            throw new UnauthorizedAccessException("Reactions are only enabled for public gallery projects.");
+        }
 
         var normalized = string.IsNullOrWhiteSpace(reactionType) ? "Art" : reactionType.Trim();
         db.ProjectReactions.Add(new ProjectReaction
@@ -213,12 +266,53 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<StudioProject>> GetMyProjectsAsync(
+        Guid ownerId,
+        int page = 1,
+        int pageSize = 48,
+        ProjectMode? mode = null,
+        CancellationToken ct = default)
+    {
+        if (ownerId == Guid.Empty)
+        {
+            return [];
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+
+        var safePage = Math.Max(1, page);
+        var safePageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = db.StudioProjects
+            .AsNoTracking()
+            .Where(p => p.OwnerId == ownerId);
+
+        if (mode.HasValue)
+        {
+            query = query.Where(p => p.Mode == mode.Value);
+        }
+
+        return await query
+            .OrderByDescending(p => p.UpdatedAt)
+            .Skip((safePage - 1) * safePageSize)
+            .Take(safePageSize)
+            .Include(p => p.ArtFrames.OrderBy(f => f.OrderIndex))
+            .Include(p => p.Reactions)
+            .ToListAsync(ct);
+    }
+
     public async Task<StudioProject> ForkProjectAsync(
         Guid sourceProjectId,
+        Guid newOwnerId,
         string newAuthorName,
         string? newTitle = null,
         CancellationToken ct = default)
     {
+        if (newOwnerId == Guid.Empty)
+        {
+            throw new UnauthorizedAccessException("Sign in to remix projects.");
+        }
+
         await using var db = await dbFactory.CreateDbContextAsync(ct);
 
         var source = await db.StudioProjects
@@ -227,12 +321,18 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
             .FirstOrDefaultAsync(p => p.Id == sourceProjectId, ct)
             ?? throw new KeyNotFoundException($"Source project '{sourceProjectId}' was not found.");
 
+        if (!source.IsPublic && source.OwnerId != newOwnerId)
+        {
+            throw new UnauthorizedAccessException("Cannot remix another user's private project.");
+        }
+
         var now = DateTime.UtcNow;
         var forkedProjectId = Guid.NewGuid();
 
         var fork = new StudioProject
         {
             Id = forkedProjectId,
+            OwnerId = newOwnerId,
             Title = string.IsNullOrWhiteSpace(newTitle) ? $"{source.Title} (Remix)" : newTitle.Trim(),
             AuthorName = string.IsNullOrWhiteSpace(newAuthorName) ? "Anonymous" : newAuthorName.Trim(),
             Mode = source.Mode,
@@ -264,8 +364,16 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         return fork;
     }
 
-    public async Task<bool> DeleteProjectAsync(Guid projectId, CancellationToken ct = default)
+    public async Task<bool> DeleteProjectAsync(
+        Guid projectId,
+        Guid requesterId,
+        CancellationToken ct = default)
     {
+        if (requesterId == Guid.Empty)
+        {
+            throw new UnauthorizedAccessException("Sign in to delete projects.");
+        }
+
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
@@ -274,6 +382,11 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         if (project is null)
         {
             return false;
+        }
+
+        if (project.OwnerId != requesterId)
+        {
+            throw new UnauthorizedAccessException("Only the project owner can delete this project.");
         }
 
         // Preserve any remixed child projects by clearing their RemixedFromId reference first.

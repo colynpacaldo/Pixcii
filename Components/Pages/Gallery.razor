@@ -3,7 +3,9 @@
 @using System.Globalization
 @implements IDisposable
 @inject ProjectService ProjectService
+@inject UserSessionService UserSession
 @inject NavigationManager Navigation
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <PageTitle>Pixcii — Gallery</PageTitle>
@@ -16,19 +18,28 @@
         <div class="min-w-0">
             <h1 class="m-0 text-sm font-semibold text-[#eae6df]">Gallery</h1>
             <p class="mt-0.5 text-xs text-[#96928b]">
-                Browse animations from the class, react, or open a copy in the Studio.
+                Browse public animations, react, remix, or manage your own projects.
             </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-            <div class="px-well flex h-8 items-center gap-2 px-2.5">
-                <span class="text-[11px] text-[#96928b]">Name</span>
-                <input type="text"
-                       @bind="_remixAuthorName"
-                       maxlength="80"
-                       placeholder="Classmate"
-                       class="w-28 border-0 bg-transparent text-xs text-[#eae6df] placeholder-[#5a5752] focus:outline-none" />
-            </div>
+            @if (_currentUser is not null)
+            {
+                <div class="px-well flex h-8 items-center gap-2 px-2.5 text-xs text-[#eae6df]">
+                    <MudIcon Icon="@Icons.Material.Outlined.Person" Size="Size.Small" Class="text-[#e5a030]" />
+                    <span>@_currentUser.DisplayName</span>
+                </div>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Default"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.Login"
+                           OnClick="OpenAuthDialogAsync">
+                    Sign in to remix
+                </MudButton>
+            }
 
             <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
 
@@ -73,6 +84,13 @@
                      Text="Most popular"
                      Color="@(_selectedFilter == "Popular" ? Color.Primary : Color.Default)"
                      Variant="@(_selectedFilter == "Popular" ? Variant.Filled : Variant.Outlined)" />
+            @if (_currentUser is not null)
+            {
+                <MudChip Value="@("Mine")"
+                         Text="My projects"
+                         Color="@(_selectedFilter == "Mine" ? Color.Primary : Color.Default)"
+                         Variant="@(_selectedFilter == "Mine" ? Variant.Filled : Variant.Outlined)" />
+            }
         </MudChipSet>
 
         <span class="font-mono text-[11px] text-[#96928b]">
@@ -93,9 +111,13 @@
         else if (_projects.Count == 0)
         {
             <div class="px-panel mx-auto mt-12 flex max-w-md flex-col items-center gap-3 p-6 text-center">
-                <div class="text-sm font-semibold text-[#eae6df]">No public projects yet</div>
+                <div class="text-sm font-semibold text-[#eae6df]">
+                    @(_selectedFilter == "Mine" ? "No saved projects yet" : "No public projects yet")
+                </div>
                 <p class="text-xs text-[#96928b]">
-                    Save an animation in the Studio and turn on Publish to Gallery to show it here.
+                    @(_selectedFilter == "Mine"
+                        ? "Save a project in Convert or Editor to see your private and public work here."
+                        : "Save an animation and opt in to Publish to public Gallery to share it here.")
                 </p>
                 <MudButton Variant="Variant.Outlined" Color="Color.Default" Href="/studio">
                     Open Convert
@@ -147,9 +169,17 @@
                                     <div class="truncate text-sm font-medium text-[#eae6df]" title="@project.Title">
                                         @project.Title
                                     </div>
-                                    <span class="px-tag shrink-0 border border-[#3e3e3e] bg-[#262626] px-1.5 py-0.5 text-[11px] text-[#96928b]">
-                                        @(project.Mode == ProjectMode.Ascii ? "ASCII" : "Pixel")
-                                    </span>
+                                    <div class="flex shrink-0 items-center gap-1">
+                                        @if (_currentUser is not null && project.OwnerId == _currentUser.Id)
+                                        {
+                                            <span class="px-tag border border-[#3e3e3e] bg-[#181818] px-1.5 py-0.5 text-[10px] @(project.IsPublic ? "text-[#e5a030]" : "text-[#96928b]")">
+                                                @(project.IsPublic ? "Public" : "Private")
+                                            </span>
+                                        }
+                                        <span class="px-tag border border-[#3e3e3e] bg-[#262626] px-1.5 py-0.5 text-[11px] text-[#96928b]">
+                                            @(project.Mode == ProjectMode.Ascii ? "ASCII" : "Pixel")
+                                        </span>
+                                    </div>
                                 </div>
 
                                 <div class="mt-1.5 flex items-center justify-between gap-2 text-xs text-[#96928b]">
@@ -175,7 +205,7 @@
                                     }
                                 </div>
 
-                                @* Card Actions: Remix + Open *@
+                                @* Card Actions: Remix + Open (+ Owner Delete) *@
                                 <div class="flex items-center gap-2">
                                     <button type="button"
                                             disabled="@(_forkingProjectId == project.Id)"
@@ -185,14 +215,27 @@
                                         <span>@(_forkingProjectId == project.Id ? "Opening..." : "Remix")</span>
                                     </button>
 
-                                    <MudTooltip Text="Open in Studio">
+                                    <MudTooltip Text="Open in workspace">
                                         <button type="button"
-                                                aria-label="@($"Open {project.Title} in Studio")"
+                                                aria-label="@($"Open {project.Title}")"
                                                 @onclick="() => OpenInStudio(project.Id)"
                                                 class="px-btn flex h-8 w-8 shrink-0 items-center justify-center border border-[#3e3e3e] bg-[#262626] text-[#96928b] hover:border-[#505050] hover:bg-[#2e2e2e] hover:text-[#eae6df] cursor-pointer">
                                             <MudIcon Icon="@Icons.Material.Outlined.OpenInNew" Size="Size.Small" />
                                         </button>
                                     </MudTooltip>
+
+                                    @if (_currentUser is not null && project.OwnerId == _currentUser.Id)
+                                    {
+                                        <MudTooltip Text="Delete your project">
+                                            <button type="button"
+                                                    aria-label="@($"Delete {project.Title}")"
+                                                    disabled="@(_deletingProjectId == project.Id)"
+                                                    @onclick="() => DeleteOwnedProjectWithConfirmAsync(project)"
+                                                    class="px-btn flex h-8 w-8 shrink-0 items-center justify-center border border-[#3e3e3e] bg-[#262626] text-[#96928b] hover:border-[#c95a52]/70 hover:bg-[#c95a52]/15 hover:text-[#e07a72] cursor-pointer">
+                                                <MudIcon Icon="@Icons.Material.Outlined.DeleteOutline" Size="Size.Small" />
+                                            </button>
+                                        </MudTooltip>
+                                    }
                                 </div>
                             </div>
                         </div>
@@ -219,18 +262,38 @@
     private readonly Dictionary<Guid, AsciiResult?> _asciiPreviewCache = [];
     private readonly Dictionary<Guid, string?> _pixelPreviewCache = [];
 
+    [SupplyParameterFromQuery(Name = "filter")]
+    public string? FilterQuery { get; set; }
+
+    private AuthenticatedUser? _currentUser;
     private string _selectedFilter = "All";
-    private string _remixAuthorName = "Classmate";
     private bool _isLoading = true;
     private Guid? _forkingProjectId;
+    private Guid? _deletingProjectId;
 
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private CancellationTokenSource? _previewLoopCts;
 
     protected override async Task OnInitializedAsync()
     {
+        _currentUser = await UserSession.GetCurrentUserAsync();
+        if (string.Equals(FilterQuery, "Mine", StringComparison.OrdinalIgnoreCase) && _currentUser is not null)
+        {
+            _selectedFilter = "Mine";
+        }
         await LoadGalleryAsync();
         StartPreviewLoop();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (string.Equals(FilterQuery, "Mine", StringComparison.OrdinalIgnoreCase) &&
+            _currentUser is not null &&
+            _selectedFilter != "Mine")
+        {
+            _selectedFilter = "Mine";
+            await LoadGalleryAsync();
+        }
     }
 
     private async Task OnFilterChanged(string? filter)
@@ -246,19 +309,29 @@
 
         try
         {
-            ProjectMode? modeFilter = _selectedFilter switch
+            if (_selectedFilter == "Mine" && _currentUser is not null)
             {
-                "Ascii" => ProjectMode.Ascii,
-                "PixelArt" => ProjectMode.PixelArt,
-                _ => null
-            };
-            var mostPopular = _selectedFilter == "Popular";
+                _projects = await ProjectService.GetMyProjectsAsync(
+                    _currentUser.Id,
+                    page: 1,
+                    pageSize: 48);
+            }
+            else
+            {
+                ProjectMode? modeFilter = _selectedFilter switch
+                {
+                    "Ascii" => ProjectMode.Ascii,
+                    "PixelArt" => ProjectMode.PixelArt,
+                    _ => null
+                };
+                var mostPopular = _selectedFilter == "Popular";
 
-            _projects = await ProjectService.GetPublicGalleryAsync(
-                page: 1,
-                pageSize: 48,
-                mode: modeFilter,
-                mostPopular: mostPopular);
+                _projects = await ProjectService.GetPublicGalleryAsync(
+                    page: 1,
+                    pageSize: 48,
+                    mode: modeFilter,
+                    mostPopular: mostPopular);
+            }
 
             _asciiPreviewCache.Clear();
             _pixelPreviewCache.Clear();
@@ -324,21 +397,91 @@
 
     private void OpenInStudio(Guid projectId) => Navigation.NavigateTo($"/studio/{projectId}");
 
+    private async Task OpenAuthDialogAsync()
+    {
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            FullWidth = true
+        };
+        await DialogService.ShowAsync<AuthDialog>("Account", options);
+    }
+
     private async Task RemixInStudioAsync(Guid projectId)
     {
+        if (_currentUser is null)
+        {
+            Snackbar.Add("Sign in to remix projects.", Severity.Info);
+            await OpenAuthDialogAsync();
+            return;
+        }
+
         _forkingProjectId = projectId;
         StateHasChanged();
 
         try
         {
-            var author = string.IsNullOrWhiteSpace(_remixAuthorName) ? "Classmate" : _remixAuthorName.Trim();
-            var forked = await ProjectService.ForkProjectAsync(projectId, author);
+            var forked = await ProjectService.ForkProjectAsync(projectId, _currentUser.Id, _currentUser.DisplayName);
             Navigation.NavigateTo($"/studio/{forked.Id}");
         }
         catch (Exception ex)
         {
             Snackbar.Add($"Failed to remix project: {ex.Message}", Severity.Error);
             _forkingProjectId = null;
+        }
+    }
+
+    private async Task DeleteOwnedProjectWithConfirmAsync(StudioProject project)
+    {
+        if (_currentUser is null || project.OwnerId != _currentUser.Id)
+        {
+            Snackbar.Add("Only the project owner can delete this project.", Severity.Warning);
+            return;
+        }
+
+        var frameCount = GetOrderedFrames(project).Count;
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.Title, $"Delete \"{project.Title}\"?" },
+            { x => x.Message, "Are you sure you want to permanently delete this project?" },
+            { x => x.Detail, $"{frameCount} {(frameCount == 1 ? "frame" : "frames")} and all reactions will be removed. Remixes will be preserved." },
+            { x => x.ConfirmText, "Delete project" },
+            { x => x.IsDestructive, true }
+        };
+
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            FullWidth = true
+        };
+
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Delete project", parameters, options);
+        var result = await dialog.Result;
+        if (result is not { Canceled: false, Data: true })
+        {
+            return;
+        }
+
+        _deletingProjectId = project.Id;
+        StateHasChanged();
+
+        try
+        {
+            var deleted = await ProjectService.DeleteProjectAsync(project.Id, _currentUser.Id);
+            Snackbar.Add(
+                deleted ? $"Deleted \"{project.Title}\"." : "Project was already removed.",
+                deleted ? Severity.Info : Severity.Warning);
+            await LoadGalleryAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to delete project: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _deletingProjectId = null;
         }
     }
 

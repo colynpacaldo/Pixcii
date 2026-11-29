@@ -3,6 +3,7 @@
 @inject StudioStateService StudioState
 @inject ExportService ExportService
 @inject AutosaveService AutosaveService
+@inject UserSessionService UserSession
 @inject NavigationManager Navigation
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -51,7 +52,7 @@
 
         <MudSpacer />
 
-        @* Navigation: Convert vs Editor (Phase 4: re-enable Gallery link once auth exists) *@
+        @* Navigation: Convert vs Editor vs Gallery *@
         <div class="flex items-center gap-1.5">
             <MudButton Variant="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Convert ? Variant.Outlined : Variant.Text)"
                        Color="Color.Inherit"
@@ -68,6 +69,14 @@
                        Class="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Editor ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]")"
                        OnClick="() => SwitchWorkspaceMode(WorkspaceMode.Editor)">
                 Editor
+            </MudButton>
+            <MudButton Variant="@(IsGalleryRoute ? Variant.Outlined : Variant.Text)"
+                       Color="Color.Inherit"
+                       Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.GridView"
+                       Class="@(IsGalleryRoute ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]")"
+                       Href="/gallery">
+                Gallery
             </MudButton>
         </div>
 
@@ -93,6 +102,19 @@
                            OnClick="HandleSaveAsync">
                     Save
                 </MudButton>
+
+                @if (IsLoadedProjectOwnedByCurrentUser)
+                {
+                    <MudTooltip Text="Delete your saved project">
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Error"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Outlined.DeleteOutline"
+                                   OnClick="HandleDeleteProjectAsync">
+                            Delete
+                        </MudButton>
+                    </MudTooltip>
+                }
 
                 <div class="flex items-center">
                     <MudButton Variant="Variant.Filled"
@@ -146,6 +168,42 @@
                 </div>
             </div>
         }
+
+        <div class="mx-3 h-4 w-px bg-[#2d2d2d]"></div>
+
+        @if (_currentUser is not null)
+        {
+            <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                <ActivatorContent>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Default"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Outlined.Person"
+                               EndIcon="@Icons.Material.Filled.ArrowDropDown">
+                        @_currentUser.DisplayName
+                    </MudButton>
+                </ActivatorContent>
+                <ChildContent>
+                    <MudMenuItem Icon="@Icons.Material.Outlined.Folder" Href="/gallery?filter=Mine">
+                        My projects
+                    </MudMenuItem>
+                    <MudDivider />
+                    <MudMenuItem Icon="@Icons.Material.Outlined.Logout" OnClick="SignOutAsync">
+                        Sign out
+                    </MudMenuItem>
+                </ChildContent>
+            </MudMenu>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Default"
+                       Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.Login"
+                       OnClick="OpenAuthDialogAsync">
+                Sign in
+            </MudButton>
+        }
     </MudAppBar>
 
     @* Workspace Area *@
@@ -183,20 +241,28 @@
 </div>
 
 @code {
+    private AuthenticatedUser? _currentUser;
+
     private bool IsGalleryRoute =>
         Navigation.ToBaseRelativePath(Navigation.Uri)
             .StartsWith("gallery", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsLoadedProjectOwnedByCurrentUser =>
+        StudioState.LoadedProjectId.HasValue &&
+        _currentUser is not null &&
+        StudioState.LoadedProjectOwnerId == _currentUser.Id;
 
     private bool HasExportableContent =>
         StudioState.Frames.Count > 0 ||
         (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is not null) ||
         (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is not null);
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         StudioState.OnChange += HandleStateChanged;
         AutosaveService.OnStatusChanged += HandleStateChanged;
         Navigation.LocationChanged += HandleLocationChanged;
+        _currentUser = await UserSession.GetCurrentUserAsync();
     }
 
     private void SwitchWorkspaceMode(WorkspaceMode mode)
@@ -211,6 +277,26 @@
     private Task HandleNewProjectAsync() => StudioState.RequestNewProjectAsync();
 
     private Task HandleSaveAsync() => StudioState.RequestSaveAsync();
+
+    private Task HandleDeleteProjectAsync() => StudioState.RequestDeleteProjectAsync();
+
+    private async Task OpenAuthDialogAsync()
+    {
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            FullWidth = true
+        };
+        await DialogService.ShowAsync<AuthDialog>("Account", options);
+    }
+
+    private async Task SignOutAsync()
+    {
+        await AutosaveService.FlushDraftAsync();
+        await JS.InvokeAsync<object>("pixciiAuth.postJson", "/auth/logout", null);
+        Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
+    }
 
     private async Task OpenExportDialogAsync()
     {

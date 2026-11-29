@@ -164,6 +164,9 @@ namespace Pixcii.Data.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("OwnerId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("PaletteName")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -185,11 +188,50 @@ namespace Pixcii.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OwnerId");
+
                     b.HasIndex("RemixedFromId");
 
                     b.HasIndex("IsPublic", "UpdatedAt");
 
                     b.ToTable("StudioProjects");
+                });
+
+            modelBuilder.Entity("Pixcii.Data.Models.UserAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedUsername")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedUsername")
+                        .IsUnique();
+
+                    b.ToTable("Users");
                 });
 
             modelBuilder.Entity("Pixcii.Data.Models.ArtFrame", b =>
@@ -216,10 +258,17 @@ namespace Pixcii.Data.Migrations
 
             modelBuilder.Entity("Pixcii.Data.Models.StudioProject", b =>
                 {
+                    b.HasOne("Pixcii.Data.Models.UserAccount", "Owner")
+                        .WithMany("Projects")
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Pixcii.Data.Models.StudioProject", "RemixedFrom")
                         .WithMany()
                         .HasForeignKey("RemixedFromId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Owner");
 
                     b.Navigation("RemixedFrom");
                 });
@@ -229,6 +278,11 @@ namespace Pixcii.Data.Migrations
                     b.Navigation("ArtFrames");
 
                     b.Navigation("Reactions");
+                });
+
+            modelBuilder.Entity("Pixcii.Data.Models.UserAccount", b =>
+                {
+                    b.Navigation("Projects");
                 });
 #pragma warning restore 612, 618
         }

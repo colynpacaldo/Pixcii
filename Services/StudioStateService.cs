@@ -11,16 +11,18 @@ public sealed class StudioStateService(UndoService undoService)
 
     private Func<Task>? _saveHandler;
     private Func<Task>? _newProjectHandler;
+    private Func<Task>? _deleteProjectHandler;
 
     private readonly List<ArtFrame> _frames = [];
 
     public Guid? LoadedProjectId { get; private set; }
+    public Guid? LoadedProjectOwnerId { get; private set; }
     public WorkspaceMode ActiveWorkspaceMode { get; private set; } = WorkspaceMode.Convert;
     public bool QuickPaintEnabled { get; private set; }
     public bool ToolRailExpanded { get; private set; }
     public StudioTool ActiveTool { get; private set; } = StudioTool.Pencil;
     public string ProjectName { get; private set; } = "Untitled Sprite";
-    public string AuthorName { get; private set; } = "Classmate";
+    public string AuthorName { get; private set; } = string.Empty;
     public bool IsPublic { get; private set; }
     public int CanvasWidth { get; private set; } = 64;
     public int CanvasHeight { get; private set; } = 32;
@@ -86,11 +88,12 @@ public sealed class StudioStateService(UndoService undoService)
         NotifyStateChanged();
     }
 
-    public void SetLoadedProjectId(Guid? projectId)
+    public void SetLoadedProjectId(Guid? projectId, Guid? ownerId = null)
     {
-        if (LoadedProjectId != projectId)
+        if (LoadedProjectId != projectId || LoadedProjectOwnerId != ownerId)
         {
             LoadedProjectId = projectId;
+            LoadedProjectOwnerId = ownerId;
             NotifyStateChanged();
         }
     }
@@ -183,6 +186,7 @@ public sealed class StudioStateService(UndoService undoService)
         undoService.Clear();
         _frames.Clear();
         LoadedProjectId = null;
+        LoadedProjectOwnerId = null;
         ActiveFrameIndex = -1;
         IsPlaying = false;
         Fps = 8;
@@ -198,7 +202,7 @@ public sealed class StudioStateService(UndoService undoService)
         CurrentAscii = null;
         CurrentPixel = null;
         ProjectName = "Untitled Sprite";
-        AuthorName = "Classmate";
+        AuthorName = string.Empty;
         IsPublic = false;
         CanvasWidth = 64;
         CanvasHeight = 32;
@@ -231,6 +235,10 @@ public sealed class StudioStateService(UndoService undoService)
     public void RegisterNewProjectHandler(Func<Task>? handler) => _newProjectHandler = handler;
 
     public Task RequestNewProjectAsync() => _newProjectHandler?.Invoke() ?? Task.CompletedTask;
+
+    public void RegisterDeleteProjectHandler(Func<Task>? handler) => _deleteProjectHandler = handler;
+
+    public Task RequestDeleteProjectAsync() => _deleteProjectHandler?.Invoke() ?? Task.CompletedTask;
 
     // -------------------------------------------------------------------------
     // Canvas Edit & Unified Undo/Redo Actions

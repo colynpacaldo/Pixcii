@@ -21,6 +21,10 @@ public class StudioProject
     [MaxLength(80)]
     public string AuthorName { get; set; } = "Anonymous";
 
+    public Guid? OwnerId { get; set; }
+
+    public UserAccount? Owner { get; set; }
+
     [Required]
     public ProjectMode Mode { get; set; } = ProjectMode.PixelArt;
 

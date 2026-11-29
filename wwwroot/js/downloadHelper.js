@@ -189,3 +189,33 @@ window.pixciiInput = (() => {
         }
     };
 })();
+
+window.pixciiAuth = {
+    postJson: async function (url, payload) {
+        try {
+            const resp = await fetch(url, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload || {})
+            });
+            let data = null;
+            try {
+                data = await resp.json();
+            } catch {
+                // Empty response body (e.g. /auth/logout).
+            }
+            return {
+                ok: resp.ok,
+                status: resp.status,
+                error: data && data.error ? data.error : null
+            };
+        } catch {
+            return {
+                ok: false,
+                status: 0,
+                error: "Network error while contacting the server."
+            };
+        }
+    }
+};
