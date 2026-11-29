@@ -34,9 +34,12 @@ builder.Services.AddDbContextFactory<AppDbContext>(options =>
     }
 });
 
-// Register Pixcii studio state, media engine, FX, export & data services.
+// Register Pixcii studio state, conversion, undo, autosave, media engine, FX, export & data services.
+builder.Services.AddScoped<UndoService>();
 builder.Services.AddScoped<StudioStateService>();
 builder.Services.AddScoped<ProjectService>();
+builder.Services.AddScoped<StudioConversionService>();
+builder.Services.AddScoped<AutosaveService>();
 builder.Services.AddSingleton<MediaConversionService>();
 builder.Services.AddSingleton<AnimationFxService>();
 builder.Services.AddSingleton<ExportService>();

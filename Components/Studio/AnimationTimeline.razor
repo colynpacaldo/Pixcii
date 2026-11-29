@@ -180,12 +180,16 @@
                     </div>
 
                     <div class="pixcii-checkerboard flex min-h-0 flex-1 w-full items-center justify-center overflow-hidden rounded-[2px] border border-[#2d2d2d]">
-                        @if (!string.IsNullOrEmpty(frame.PixelDataBase64))
+                        @if (Mode == ProjectMode.PixelArt)
                         {
-                            <img src="@($"data:image/png;base64,{frame.PixelDataBase64}")"
-                                 alt="@($"Frame {idx + 1}")"
-                                 class="pixelated h-full w-full object-contain"
-                                 style="image-rendering: pixelated;" />
+                            var pixelBase64 = GetMiniPixelPreview(frame);
+                            @if (!string.IsNullOrEmpty(pixelBase64))
+                            {
+                                <img src="@($"data:image/png;base64,{pixelBase64}")"
+                                     alt="@($"Frame {idx + 1}")"
+                                     class="pixelated h-full w-full object-contain"
+                                     style="image-rendering: pixelated;" />
+                            }
                         }
                         else
                         {
@@ -206,6 +210,7 @@
 
     private CancellationTokenSource? _playbackCts;
     private readonly Dictionary<Guid, (string? Source, string Preview)> _miniAsciiCache = [];
+    private readonly Dictionary<Guid, (string? Source, string? PreviewBase64)> _miniPixelCache = [];
 
     protected override void OnInitialized()
     {
@@ -295,6 +300,7 @@
         }
 
         _miniAsciiCache.Clear();
+        _miniPixelCache.Clear();
         StudioState.ClearFrames();
         Snackbar.Add("Cleared all timeline frames.", Severity.Info);
     }
@@ -386,6 +392,20 @@
             MediaConversionService.BuildAsciiTextAndHtml);
         var preview = parsed?.PlainText ?? string.Empty;
         _miniAsciiCache[frame.Id] = (frame.AsciiContent, preview);
+        return preview;
+    }
+
+    private string? GetMiniPixelPreview(ArtFrame frame)
+    {
+        var cacheKey = frame.AsciiContent ?? frame.PixelDataBase64;
+        if (_miniPixelCache.TryGetValue(frame.Id, out var cached) &&
+            string.Equals(cached.Source, cacheKey, StringComparison.Ordinal))
+        {
+            return cached.PreviewBase64;
+        }
+
+        var preview = MediaConversionService.GetFramePixelPreviewBase64(frame);
+        _miniPixelCache[frame.Id] = (cacheKey, preview);
         return preview;
     }
 

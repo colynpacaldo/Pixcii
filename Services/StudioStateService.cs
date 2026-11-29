@@ -3,10 +3,12 @@ using Pixcii.Data.Models;
 
 namespace Pixcii.Services;
 
-public sealed class StudioStateService
+public sealed class StudioStateService(UndoService undoService)
 {
     public event Action? OnChange;
     public event Action<int>? OnFrameSelected;
+    public event Action? OnStateRestored;
+
     private Func<Task>? _saveHandler;
     private Func<Task>? _newProjectHandler;
 
@@ -17,6 +19,8 @@ public sealed class StudioStateService
     public bool ToolRailExpanded { get; private set; }
     public StudioTool ActiveTool { get; private set; } = StudioTool.Pencil;
     public string ProjectName { get; private set; } = "Untitled Sprite";
+    public string AuthorName { get; private set; } = "Classmate";
+    public bool IsPublic { get; private set; }
     public int CanvasWidth { get; private set; } = 64;
     public int CanvasHeight { get; private set; } = 32;
     public string PrimaryColor { get; private set; } = "#E5A030";
@@ -25,7 +29,13 @@ public sealed class StudioStateService
     public bool ShowGrid { get; private set; } = true;
     public bool HasUnsavedChanges { get; private set; }
 
-    // Live Canvas Snapshot (used by Export when timeline is empty)
+    /// <summary>
+    /// Incremented when C# updates canvas pixel/glyph data from outside the JS canvas editor
+    /// (conversions, frame changes, undo/redo, clear, or project loads).
+    /// </summary>
+    public long CanvasRevision { get; private set; }
+
+    // Live Canvas Snapshot (used by Export & Save when timeline is empty)
     public ProjectMode CurrentProjectMode { get; private set; } = ProjectMode.Ascii;
     public AsciiResult? CurrentAscii { get; private set; }
     public PixelArtResult? CurrentPixel { get; private set; }
@@ -80,6 +90,7 @@ public sealed class StudioStateService
     public void SetMode(ProjectMode mode)
     {
         CurrentProjectMode = mode;
+        CanvasRevision++;
         NotifyStateChanged();
     }
 
@@ -113,7 +124,7 @@ public sealed class StudioStateService
         NotifyStateChanged();
     }
 
-    public void SetActiveCanvas(ProjectMode mode, AsciiResult? ascii, PixelArtResult? pixel)
+    public void SetActiveCanvas(ProjectMode mode, AsciiResult? ascii, PixelArtResult? pixel, bool bumpCanvasRevision = true)
     {
         CurrentProjectMode = mode;
         CurrentAscii = ascii;
@@ -126,12 +137,32 @@ public sealed class StudioStateService
             ? ascii?.Rows ?? CanvasHeight
             : pixel?.Height ?? CanvasHeight;
 
+        if (bumpCanvasRevision)
+        {
+            CanvasRevision++;
+        }
+
         NotifyStateChanged();
     }
 
-    public void SetProjectMetadata(string title, int width, int height, int fps, ProjectMode mode)
+    public void SetProjectMetadata(
+        string title,
+        int width,
+        int height,
+        int fps,
+        ProjectMode mode,
+        string? authorName = null,
+        bool? isPublic = null)
     {
         ProjectName = title;
+        if (authorName is not null)
+        {
+            AuthorName = authorName;
+        }
+        if (isPublic.HasValue)
+        {
+            IsPublic = isPublic.Value;
+        }
         CanvasWidth = width;
         CanvasHeight = height;
         Fps = Math.Clamp(fps, 1, 24);
@@ -141,6 +172,7 @@ public sealed class StudioStateService
 
     public void ResetForNewProject()
     {
+        undoService.Clear();
         _frames.Clear();
         LoadedProjectId = null;
         ActiveFrameIndex = -1;
@@ -154,9 +186,14 @@ public sealed class StudioStateService
         QuickPaintEnabled = false;
         HasUnsavedChanges = false;
         CurrentProjectMode = ProjectMode.Ascii;
+        CurrentAscii = null;
+        CurrentPixel = null;
         ProjectName = "Untitled Sprite";
+        AuthorName = "Classmate";
+        IsPublic = false;
         CanvasWidth = 64;
         CanvasHeight = 32;
+        CanvasRevision++;
         NotifyStateChanged();
     }
 
@@ -178,15 +215,6 @@ public sealed class StudioStateService
         }
     }
 
-    public void ClearFrames()
-    {
-        _frames.Clear();
-        ActiveFrameIndex = -1;
-        IsPlaying = false;
-        HasUnsavedChanges = true;
-        NotifyStateChanged();
-    }
-
     public void RegisterSaveHandler(Func<Task>? handler) => _saveHandler = handler;
 
     public Task RequestSaveAsync() => _saveHandler?.Invoke() ?? Task.CompletedTask;
@@ -196,15 +224,227 @@ public sealed class StudioStateService
     public Task RequestNewProjectAsync() => _newProjectHandler?.Invoke() ?? Task.CompletedTask;
 
     // -------------------------------------------------------------------------
+    // Canvas Edit & Unified Undo/Redo Actions
+    // -------------------------------------------------------------------------
+
+    public void ApplyCanvasCommit(
+        ProjectMode mode,
+        int cols,
+        int rows,
+        string[]? glyphs,
+        string[] colors,
+        AsciiColorMode asciiColorMode)
+    {
+        if (cols <= 0 || rows <= 0 || colors.Length == 0)
+        {
+            return;
+        }
+
+        CaptureUndoSnapshot();
+
+        if (mode == ProjectMode.Ascii)
+        {
+            var grid = new AsciiCell[rows, cols];
+            var idx = 0;
+            for (var r = 0; r < rows; r++)
+            {
+                for (var c = 0; c < cols; c++)
+                {
+                    var ch = glyphs is not null && idx < glyphs.Length && glyphs[idx].Length > 0
+                        ? glyphs[idx][0]
+                        : ' ';
+                    var hex = idx < colors.Length && !string.IsNullOrWhiteSpace(colors[idx])
+                        ? colors[idx]
+                        : "#EAE6DF";
+                    grid[r, c] = new AsciiCell(ch, hex);
+                    idx++;
+                }
+            }
+
+            var effectiveColorMode = asciiColorMode;
+            var (plainText, coloredHtml) = MediaConversionService.BuildAsciiTextAndHtml(grid, effectiveColorMode);
+            CurrentAscii = new AsciiResult(cols, rows, plainText, coloredHtml, grid);
+            CurrentProjectMode = ProjectMode.Ascii;
+            CanvasWidth = cols;
+            CanvasHeight = rows;
+
+            if (ActiveFrame is { } active)
+            {
+                active.AsciiContent = FrameSerialization.SerializeAscii(CurrentAscii, effectiveColorMode);
+                active.PixelDataBase64 = null;
+            }
+        }
+        else
+        {
+            var hexGrid = new string[rows, cols];
+            var idx = 0;
+            for (var r = 0; r < rows; r++)
+            {
+                for (var c = 0; c < cols; c++)
+                {
+                    hexGrid[r, c] = idx < colors.Length ? colors[idx] ?? string.Empty : string.Empty;
+                    idx++;
+                }
+            }
+
+            CurrentPixel = MediaConversionService.CreatePixelArtFromHexGrid(hexGrid);
+            CurrentProjectMode = ProjectMode.PixelArt;
+            CanvasWidth = cols;
+            CanvasHeight = rows;
+
+            if (ActiveFrame is { } active)
+            {
+                active.AsciiContent = FrameSerialization.SerializePixelGrid(hexGrid);
+                active.PixelDataBase64 = null;
+            }
+        }
+
+        HasUnsavedChanges = true;
+        NotifyStateChanged();
+    }
+
+    public void ClearActiveCanvas(AsciiColorMode asciiColorMode)
+    {
+        if (CurrentProjectMode == ProjectMode.Ascii && CurrentAscii is not null)
+        {
+            CaptureUndoSnapshot();
+            var rows = CurrentAscii.Rows;
+            var cols = CurrentAscii.Columns;
+            var cleared = new AsciiCell[rows, cols];
+            for (var r = 0; r < rows; r++)
+            {
+                for (var c = 0; c < cols; c++)
+                {
+                    cleared[r, c] = new AsciiCell(' ', "#EAE6DF");
+                }
+            }
+
+            var (plain, html) = MediaConversionService.BuildAsciiTextAndHtml(cleared, asciiColorMode);
+            CurrentAscii = CurrentAscii with { PlainText = plain, ColoredHtml = html, Grid = cleared };
+            if (ActiveFrame is { } active)
+            {
+                active.AsciiContent = FrameSerialization.SerializeAscii(CurrentAscii, asciiColorMode);
+                active.PixelDataBase64 = null;
+            }
+
+            HasUnsavedChanges = true;
+            CanvasRevision++;
+            NotifyStateChanged();
+        }
+        else if (CurrentProjectMode == ProjectMode.PixelArt && CurrentPixel is not null)
+        {
+            CaptureUndoSnapshot();
+            var cleared = new string[CurrentPixel.Height, CurrentPixel.Width];
+            for (var r = 0; r < CurrentPixel.Height; r++)
+            {
+                for (var c = 0; c < CurrentPixel.Width; c++)
+                {
+                    cleared[r, c] = string.Empty;
+                }
+            }
+
+            CurrentPixel = MediaConversionService.CreatePixelArtFromHexGrid(cleared);
+            if (ActiveFrame is { } active)
+            {
+                active.AsciiContent = FrameSerialization.SerializePixelGrid(cleared);
+                active.PixelDataBase64 = null;
+            }
+
+            HasUnsavedChanges = true;
+            CanvasRevision++;
+            NotifyStateChanged();
+        }
+    }
+
+    public void CaptureUndoSnapshot() => undoService.PushSnapshot(CreateUndoSnapshot());
+
+    public bool Undo()
+    {
+        if (!undoService.TryUndo(CreateUndoSnapshot(), out var restored) || restored is null)
+        {
+            return false;
+        }
+
+        RestoreUndoSnapshot(restored);
+        return true;
+    }
+
+    public bool Redo()
+    {
+        if (!undoService.TryRedo(CreateUndoSnapshot(), out var restored) || restored is null)
+        {
+            return false;
+        }
+
+        RestoreUndoSnapshot(restored);
+        return true;
+    }
+
+    public StudioUndoSnapshot CreateUndoSnapshot() => new(
+        CurrentProjectMode,
+        CurrentAscii,
+        CurrentPixel,
+        _frames,
+        ActiveFrameIndex,
+        Fps);
+
+    private void RestoreUndoSnapshot(StudioUndoSnapshot snapshot)
+    {
+        IsPlaying = false;
+        CurrentProjectMode = snapshot.Mode;
+        CurrentAscii = snapshot.Ascii;
+        CurrentPixel = snapshot.Pixel;
+        Fps = Math.Clamp(snapshot.Fps, 1, 24);
+
+        _frames.Clear();
+        _frames.AddRange(snapshot.Frames);
+        NormalizeOrderIndices();
+        ActiveFrameIndex = _frames.Count == 0
+            ? -1
+            : Math.Clamp(snapshot.ActiveFrameIndex, 0, _frames.Count - 1);
+
+        CanvasWidth = CurrentProjectMode == ProjectMode.Ascii
+            ? CurrentAscii?.Columns ?? CanvasWidth
+            : CurrentPixel?.Width ?? CanvasWidth;
+        CanvasHeight = CurrentProjectMode == ProjectMode.Ascii
+            ? CurrentAscii?.Rows ?? CanvasHeight
+            : CurrentPixel?.Height ?? CanvasHeight;
+
+        HasUnsavedChanges = true;
+        CanvasRevision++;
+        NotifyStateChanged();
+        OnStateRestored?.Invoke();
+    }
+
+    // -------------------------------------------------------------------------
     // Frame Management Actions
     // -------------------------------------------------------------------------
 
-    public void AddFrame(ArtFrame frame)
+    public void ClearFrames(bool recordUndo = true)
+    {
+        if (recordUndo && _frames.Count > 0)
+        {
+            CaptureUndoSnapshot();
+        }
+
+        _frames.Clear();
+        ActiveFrameIndex = -1;
+        IsPlaying = false;
+        HasUnsavedChanges = true;
+        NotifyStateChanged();
+    }
+
+    public void AddFrame(ArtFrame frame, bool recordUndo = true)
     {
         ArgumentNullException.ThrowIfNull(frame);
+        if (recordUndo)
+        {
+            CaptureUndoSnapshot();
+        }
 
         var insertAt = ActiveFrameIndex >= 0 ? ActiveFrameIndex + 1 : _frames.Count;
         frame.Id = frame.Id == Guid.Empty ? Guid.NewGuid() : frame.Id;
+        frame.PixelDataBase64 = null;
         frame.DurationMs = Math.Max(40, 1000 / Fps);
 
         _frames.Insert(insertAt, frame);
@@ -216,7 +456,7 @@ public sealed class StudioStateService
         OnFrameSelected?.Invoke(ActiveFrameIndex);
     }
 
-    public void UpdateActiveFrameContent(string? asciiContent, string? pixelDataBase64)
+    public void UpdateActiveFrameContent(string? asciiContent)
     {
         if (ActiveFrame is not { } current)
         {
@@ -224,16 +464,21 @@ public sealed class StudioStateService
         }
 
         current.AsciiContent = asciiContent;
-        current.PixelDataBase64 = pixelDataBase64;
+        current.PixelDataBase64 = null;
         HasUnsavedChanges = true;
         NotifyStateChanged();
     }
 
-    public void DuplicateFrame(int index)
+    public void DuplicateFrame(int index, bool recordUndo = true)
     {
         if (index < 0 || index >= _frames.Count)
         {
             return;
+        }
+
+        if (recordUndo)
+        {
+            CaptureUndoSnapshot();
         }
 
         var source = _frames[index];
@@ -242,7 +487,7 @@ public sealed class StudioStateService
             Id = Guid.NewGuid(),
             StudioProjectId = source.StudioProjectId,
             AsciiContent = source.AsciiContent,
-            PixelDataBase64 = source.PixelDataBase64,
+            PixelDataBase64 = null,
             DurationMs = source.DurationMs
         };
 
@@ -255,11 +500,16 @@ public sealed class StudioStateService
         OnFrameSelected?.Invoke(ActiveFrameIndex);
     }
 
-    public void DeleteFrame(int index)
+    public void DeleteFrame(int index, bool recordUndo = true)
     {
         if (index < 0 || index >= _frames.Count)
         {
             return;
+        }
+
+        if (recordUndo)
+        {
+            CaptureUndoSnapshot();
         }
 
         _frames.RemoveAt(index);
@@ -280,11 +530,16 @@ public sealed class StudioStateService
         NotifyStateChanged();
     }
 
-    public void MoveFrameLeft(int index)
+    public void MoveFrameLeft(int index, bool recordUndo = true)
     {
         if (index <= 0 || index >= _frames.Count)
         {
             return;
+        }
+
+        if (recordUndo)
+        {
+            CaptureUndoSnapshot();
         }
 
         (_frames[index - 1], _frames[index]) = (_frames[index], _frames[index - 1]);
@@ -294,11 +549,16 @@ public sealed class StudioStateService
         NotifyStateChanged();
     }
 
-    public void MoveFrameRight(int index)
+    public void MoveFrameRight(int index, bool recordUndo = true)
     {
         if (index < 0 || index >= _frames.Count - 1)
         {
             return;
+        }
+
+        if (recordUndo)
+        {
+            CaptureUndoSnapshot();
         }
 
         (_frames[index], _frames[index + 1]) = (_frames[index + 1], _frames[index]);
@@ -308,12 +568,19 @@ public sealed class StudioStateService
         NotifyStateChanged();
     }
 
-    public void ReplaceFrames(IEnumerable<ArtFrame> frames)
+    public void ReplaceFrames(IEnumerable<ArtFrame> frames, bool recordUndo = false, int? activeFrameIndex = null)
     {
+        if (recordUndo)
+        {
+            CaptureUndoSnapshot();
+        }
+
         _frames.Clear();
         _frames.AddRange(frames);
         NormalizeOrderIndices();
-        ActiveFrameIndex = _frames.Count > 0 ? 0 : -1;
+        ActiveFrameIndex = _frames.Count > 0
+            ? Math.Clamp(activeFrameIndex ?? 0, 0, _frames.Count - 1)
+            : -1;
 
         NotifyStateChanged();
         if (ActiveFrameIndex >= 0)
@@ -366,6 +633,11 @@ public sealed class StudioStateService
         foreach (var frame in _frames)
         {
             frame.DurationMs = durationMs;
+        }
+
+        if (_frames.Count > 0)
+        {
+            HasUnsavedChanges = true;
         }
 
         NotifyStateChanged();

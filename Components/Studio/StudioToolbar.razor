@@ -1,0 +1,109 @@
+@implements IDisposable
+@inject StudioStateService StudioState
+
+<aside class="@(StudioState.ToolRailExpanded ? "lg:w-[168px]" : "lg:w-[54px]") px-panel flex shrink-0 flex-row items-center justify-between gap-2 p-2 lg:h-full lg:flex-col lg:items-stretch lg:justify-start select-none">
+    <div class="flex flex-row items-center gap-1.5 lg:flex-col lg:items-stretch">
+        @foreach (var tool in _railTools)
+        {
+            var isSelected = StudioState.ActiveTool == tool.Tool;
+            <MudTooltip Text="@tool.Label" Placement="Placement.Right">
+                <button type="button"
+                        @onclick="() => SelectRailTool(tool.Tool)"
+                        class="@(isSelected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-transparent bg-transparent text-[#96928b] hover:border-[#3e3e3e] hover:bg-[#262626] hover:text-[#eae6df]") @(StudioState.ToolRailExpanded ? "justify-start px-2.5" : "justify-center") px-btn flex h-9 items-center gap-2.5 border text-xs transition-colors duration-150 cursor-pointer">
+                    <MudIcon Icon="@tool.Icon" Size="Size.Small" />
+                    @if (StudioState.ToolRailExpanded)
+                    {
+                        <span class="truncate">@tool.Label</span>
+                    }
+                </button>
+            </MudTooltip>
+        }
+    </div>
+
+    <hr class="hidden m-0 border-0 border-t border-[#2d2d2d] lg:block" />
+
+    <div class="flex flex-row items-center gap-2 lg:flex-col lg:items-stretch">
+        <MudTooltip Text="@($"Ink color ({StudioState.PrimaryColor})")" Placement="Placement.Right">
+            <label class="px-well flex cursor-pointer items-center justify-center gap-2 p-1.5">
+                <input type="color"
+                       value="@StudioState.PrimaryColor"
+                       @oninput="OnPaintColorInput"
+                       class="h-6 w-6 shrink-0 cursor-pointer rounded-[2px] border border-[#3e3e3e] bg-transparent p-0" />
+                @if (StudioState.ToolRailExpanded)
+                {
+                    <span class="font-mono text-[11px] text-[#eae6df]">@StudioState.PrimaryColor</span>
+                }
+            </label>
+        </MudTooltip>
+
+        @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
+        {
+            <MudTooltip Text="@($"Active glyph '{StudioState.ActiveAsciiGlyph}'")" Placement="Placement.Right">
+                <div class="px-well flex h-8 items-center justify-center gap-2 px-2 font-mono text-xs text-[#e5a030]">
+                    <span>@(StudioState.ActiveAsciiGlyph == ' ' ? "␣" : StudioState.ActiveAsciiGlyph.ToString())</span>
+                    @if (StudioState.ToolRailExpanded)
+                    {
+                        <span class="font-sans text-[11px] text-[#96928b]">Glyph</span>
+                    }
+                </div>
+            </MudTooltip>
+        }
+
+        <MudTooltip Text="@(StudioState.ShowGrid ? "Hide pixel grid" : "Show pixel grid")" Placement="Placement.Right">
+            <button type="button"
+                    @onclick="() => StudioState.ToggleGrid()"
+                    class="@(StudioState.ShowGrid ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "border-transparent text-[#96928b] hover:bg-[#262626]") px-btn flex h-8 items-center justify-center gap-2 border px-2 text-xs cursor-pointer">
+                <MudIcon Icon="@Icons.Material.Outlined.GridOn" Size="Size.Small" />
+                @if (StudioState.ToolRailExpanded)
+                {
+                    <span>Grid</span>
+                }
+            </button>
+        </MudTooltip>
+    </div>
+</aside>
+
+@code {
+    private static readonly (StudioTool Tool, string Label, string Icon)[] _railTools =
+    [
+        (StudioTool.Pencil, "Pencil", Icons.Material.Outlined.Edit),
+        (StudioTool.Eraser, "Eraser", Icons.Material.Outlined.AutoFixOff),
+        (StudioTool.AsciiBrush, "ASCII brush", Icons.Material.Outlined.TextFields),
+        (StudioTool.FillBucket, "Fill", Icons.Material.Outlined.FormatColorFill),
+        (StudioTool.Eyedropper, "Picker", Icons.Material.Outlined.Colorize)
+    ];
+
+    protected override void OnInitialized()
+    {
+        StudioState.OnChange += HandleStateChanged;
+    }
+
+    private void SelectRailTool(StudioTool tool)
+    {
+        StudioState.SelectTool(tool);
+        if (!StudioState.QuickPaintEnabled)
+        {
+            StudioState.SetQuickPaintEnabled(true);
+        }
+    }
+
+    private void OnPaintColorInput(ChangeEventArgs e)
+    {
+        var hex = e.Value?.ToString();
+        if (!string.IsNullOrWhiteSpace(hex))
+        {
+            StudioState.SetPrimaryColor(hex.ToUpperInvariant());
+            if (StudioState.ActiveTool == StudioTool.Eraser)
+            {
+                StudioState.SelectTool(StudioTool.Pencil);
+            }
+        }
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        StudioState.OnChange -= HandleStateChanged;
+    }
+}

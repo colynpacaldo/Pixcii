@@ -74,8 +74,7 @@ public sealed class AnimationFxService
                 _ => CloneHexGrid(source.HexGrid)
             };
 
-            var rendered = MediaConversionService.RenderHexGridToPixelArt(mutatedGrid);
-            frames.Add(FrameSerialization.ToArtFrame(rendered, f, durationMs));
+            frames.Add(FrameSerialization.ToPixelArtFrame(mutatedGrid, f, durationMs));
         }
 
         return frames;

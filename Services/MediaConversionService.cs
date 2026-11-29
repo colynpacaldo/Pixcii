@@ -383,6 +383,111 @@ public sealed class MediaConversionService
     }
 
     /// <summary>
+    /// Creates a lightweight <see cref="PixelArtResult"/> from a 2D hex color grid without encoding a preview PNG.
+    /// </summary>
+    public static PixelArtResult CreatePixelArtFromHexGrid(string[,] hexGrid)
+    {
+        ArgumentNullException.ThrowIfNull(hexGrid);
+        var height = hexGrid.GetLength(0);
+        var width = hexGrid.GetLength(1);
+        var scaleFactor = Math.Max(1, DefaultMinPreviewDimension / Math.Max(1, Math.Max(width, height)));
+
+        return new PixelArtResult(
+            Width: width,
+            Height: height,
+            UpscaledWidth: width * scaleFactor,
+            UpscaledHeight: height * scaleFactor,
+            Base64Png: string.Empty,
+            HexGrid: hexGrid);
+    }
+
+    /// <summary>
+    /// Renders a 2D hex color grid into native 1x1 PNG bytes for thumbnails or source recovery.
+    /// </summary>
+    public static byte[] RenderHexGridToPngBytes(string[,] hexGrid)
+    {
+        ArgumentNullException.ThrowIfNull(hexGrid);
+        var height = hexGrid.GetLength(0);
+        var width = hexGrid.GetLength(1);
+
+        using var buffer = new Image<Rgba32>(Math.Max(1, width), Math.Max(1, height));
+        buffer.ProcessPixelRows(accessor =>
+        {
+            for (var y = 0; y < height; y++)
+            {
+                var row = accessor.GetRowSpan(y);
+                for (var x = 0; x < width; x++)
+                {
+                    var hex = hexGrid[y, x];
+                    row[x] = string.IsNullOrWhiteSpace(hex)
+                        ? new Rgba32(0, 0, 0, 0)
+                        : ParseHexColor(hex);
+                }
+            }
+        });
+
+        using var pngStream = new MemoryStream();
+        buffer.SaveAsPng(pngStream);
+        return pngStream.ToArray();
+    }
+
+    /// <summary>
+    /// Renders a 2D hex color grid into a compact native 1x1 Base64 PNG string.
+    /// </summary>
+    public static string RenderHexGridToBase64Png(string[,] hexGrid)
+        => Convert.ToBase64String(RenderHexGridToPngBytes(hexGrid));
+
+    /// <summary>
+    /// Derives a Base64 PNG thumbnail for a pixel frame from its stored JSON grid (with legacy PNG fallback).
+    /// </summary>
+    public static string? GetFramePixelPreviewBase64(Pixcii.Data.Models.ArtFrame frame)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        var grid = FrameSerialization.DeserializePixelGrid(frame.AsciiContent);
+        if (grid is not null)
+        {
+            return RenderHexGridToBase64Png(grid);
+        }
+
+        return string.IsNullOrEmpty(frame.PixelDataBase64) ? null : frame.PixelDataBase64;
+    }
+
+    /// <summary>
+    /// Decodes a legacy Base64 PNG frame back into a 2D hex color grid.
+    /// </summary>
+    public static string[,]? DecodePngBase64ToHexGrid(string? base64Png)
+    {
+        if (string.IsNullOrWhiteSpace(base64Png))
+        {
+            return null;
+        }
+
+        try
+        {
+            var bytes = Convert.FromBase64String(base64Png);
+            using var img = Image.Load<Rgba32>(bytes);
+            var grid = new string[img.Height, img.Width];
+            img.ProcessPixelRows(accessor =>
+            {
+                for (var y = 0; y < accessor.Height; y++)
+                {
+                    var row = accessor.GetRowSpan(y);
+                    for (var x = 0; x < accessor.Width; x++)
+                    {
+                        var p = row[x];
+                        grid[y, x] = p.A < 128 ? string.Empty : FormatHexColor(p);
+                    }
+                }
+            });
+            return grid;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Re-renders an edited 2D hex color grid into a crisp NearestNeighbor-upscaled Base64 PNG.
     /// Useful after interactive pixel-paint edits on the canvas.
     /// </summary>

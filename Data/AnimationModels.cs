@@ -127,20 +127,25 @@ public static class FrameSerialization
         return new AsciiResult(cols, rows, built.PlainText, built.ColoredHtml, textGrid);
     }
 
-    public static string SerializePixelGrid(PixelArtResult result)
+    public static string SerializePixelGrid(string[,] hexGrid)
     {
-        var flat = new string[result.Height * result.Width];
+        var height = hexGrid.GetLength(0);
+        var width = hexGrid.GetLength(1);
+        var flat = new string[height * width];
         var idx = 0;
-        for (var r = 0; r < result.Height; r++)
+        for (var r = 0; r < height; r++)
         {
-            for (var c = 0; c < result.Width; c++)
+            for (var c = 0; c < width; c++)
             {
-                flat[idx++] = result.HexGrid[r, c];
+                flat[idx++] = hexGrid[r, c];
             }
         }
 
-        return JsonSerializer.Serialize(new PixelFramePayload(result.Width, result.Height, flat), JsonOpts);
+        return JsonSerializer.Serialize(new PixelFramePayload(width, height, flat), JsonOpts);
     }
+
+    public static string SerializePixelGrid(PixelArtResult result)
+        => SerializePixelGrid(result.HexGrid);
 
     public static string[,]? DeserializePixelGrid(string? json)
     {
@@ -185,12 +190,15 @@ public static class FrameSerialization
         DurationMs = durationMs
     };
 
-    public static ArtFrame ToArtFrame(PixelArtResult pixel, int orderIndex, int durationMs) => new()
+    public static ArtFrame ToArtFrame(PixelArtResult pixel, int orderIndex, int durationMs) =>
+        ToPixelArtFrame(pixel.HexGrid, orderIndex, durationMs);
+
+    public static ArtFrame ToPixelArtFrame(string[,] hexGrid, int orderIndex, int durationMs) => new()
     {
         Id = Guid.NewGuid(),
         OrderIndex = orderIndex,
-        AsciiContent = SerializePixelGrid(pixel),
-        PixelDataBase64 = pixel.Base64Png,
+        AsciiContent = SerializePixelGrid(hexGrid),
+        PixelDataBase64 = null,
         DurationMs = durationMs
     };
 }

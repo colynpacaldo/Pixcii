@@ -1,559 +1,26 @@
 @page "/"
 @page "/studio"
 @page "/studio/{ProjectId:guid}"
-@using System.Globalization
 @implements IDisposable
-@inject MediaConversionService ConversionService
 @inject AnimationFxService FxService
 @inject ProjectService ProjectService
 @inject StudioStateService StudioState
+@inject StudioConversionService Conversion
+@inject AutosaveService AutosaveService
 @inject NavigationManager Navigation
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@inject IJSRuntime JS
 
 <PageTitle>Pixcii — Studio</PageTitle>
 
 <div class="flex h-full w-full min-w-0 flex-col gap-3 overflow-hidden bg-[#111111] p-3 lg:flex-row">
-    @* ===================================================================== *@
-    @* 1. LEFT TOOL RAIL (Visible tools, concentric 10px -> 6px -> 4px -> 2px)*@
-    @* ===================================================================== *@
-    <aside class="@(StudioState.ToolRailExpanded ? "lg:w-[168px]" : "lg:w-[54px]") px-panel flex shrink-0 flex-row items-center justify-between gap-2 p-2 lg:h-full lg:flex-col lg:items-stretch lg:justify-start select-none">
-        <div class="flex flex-row items-center gap-1.5 lg:flex-col lg:items-stretch">
-            @foreach (var tool in _railTools)
-            {
-                var isSelected = StudioState.ActiveTool == tool.Tool;
-                <MudTooltip Text="@tool.Label" Placement="Placement.Right">
-                    <button type="button"
-                            @onclick="() => SelectRailTool(tool.Tool)"
-                            class="@(isSelected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-transparent bg-transparent text-[#96928b] hover:border-[#3e3e3e] hover:bg-[#262626] hover:text-[#eae6df]") @(StudioState.ToolRailExpanded ? "justify-start px-2.5" : "justify-center") px-btn flex h-9 items-center gap-2.5 border text-xs transition-colors duration-150 cursor-pointer">
-                        <MudIcon Icon="@tool.Icon" Size="Size.Small" />
-                        @if (StudioState.ToolRailExpanded)
-                        {
-                            <span class="truncate">@tool.Label</span>
-                        }
-                    </button>
-                </MudTooltip>
-            }
-        </div>
+    <StudioToolbar />
+    <StudioInspector />
 
-        <hr class="hidden m-0 border-0 border-t border-[#2d2d2d] lg:block" />
-
-        <div class="flex flex-row items-center gap-2 lg:flex-col lg:items-stretch">
-            <MudTooltip Text="@($"Ink color ({StudioState.PrimaryColor})")" Placement="Placement.Right">
-                <label class="px-well flex cursor-pointer items-center justify-center gap-2 p-1.5">
-                    <input type="color"
-                           value="@StudioState.PrimaryColor"
-                           @oninput="OnPaintColorInput"
-                           class="h-6 w-6 shrink-0 cursor-pointer rounded-[2px] border border-[#3e3e3e] bg-transparent p-0" />
-                    @if (StudioState.ToolRailExpanded)
-                    {
-                        <span class="font-mono text-[11px] text-[#eae6df]">@StudioState.PrimaryColor</span>
-                    }
-                </label>
-            </MudTooltip>
-
-            @if (_mode == ProjectMode.Ascii)
-            {
-                <MudTooltip Text="@($"Active glyph '{StudioState.ActiveAsciiGlyph}'")" Placement="Placement.Right">
-                    <div class="px-well flex h-8 items-center justify-center gap-2 px-2 font-mono text-xs text-[#e5a030]">
-                        <span>@(StudioState.ActiveAsciiGlyph == ' ' ? "␣" : StudioState.ActiveAsciiGlyph.ToString())</span>
-                        @if (StudioState.ToolRailExpanded)
-                        {
-                            <span class="font-sans text-[11px] text-[#96928b]">Glyph</span>
-                        }
-                    </div>
-                </MudTooltip>
-            }
-
-            <MudTooltip Text="@(StudioState.ShowGrid ? "Hide pixel grid" : "Show pixel grid")" Placement="Placement.Right">
-                <button type="button"
-                        @onclick="() => StudioState.ToggleGrid()"
-                        class="@(StudioState.ShowGrid ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "border-transparent text-[#96928b] hover:bg-[#262626]") px-btn flex h-8 items-center justify-center gap-2 border px-2 text-xs cursor-pointer">
-                    <MudIcon Icon="@Icons.Material.Outlined.GridOn" Size="Size.Small" />
-                    @if (StudioState.ToolRailExpanded)
-                    {
-                        <span>Grid</span>
-                    }
-                </button>
-            </MudTooltip>
-        </div>
-    </aside>
-
-    @* ===================================================================== *@
-    @* 2. LEFT INSPECTOR PANEL (10px outer panel, 6px inner wells)           *@
-    @* ===================================================================== *@
-    <aside class="px-panel w-full shrink-0 overflow-y-auto lg:h-full lg:w-[308px]">
-        <div class="flex flex-col gap-3.5 p-3.5">
-
-            @* Group 1: Mode & Presets *@
-            <div class="px-well flex flex-col gap-3 p-3.5">
-                <div class="text-sm font-semibold text-[#eae6df]">Mode</div>
-
-                <MudToggleGroup T="ProjectMode"
-                                Value="_mode"
-                                ValueChanged="OnModeChangedAsync"
-                                Color="Color.Primary"
-                                CheckMark="false"
-                                FixedContent="true"
-                                Outlined="true"
-                                SelectionMode="SelectionMode.SingleSelection"
-                                Class="w-full">
-                    <MudToggleItem Value="ProjectMode.Ascii" Text="ASCII" />
-                    <MudToggleItem Value="ProjectMode.PixelArt" Text="Pixel art" />
-                </MudToggleGroup>
-
-                @if (_mode == ProjectMode.Ascii)
-                {
-                    <div class="flex flex-col gap-3 pt-1">
-                        <MudSelect T="string"
-                                   Label="Character ramp"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   Value="_rampPreset"
-                                   ValueChanged="OnRampPresetChanged">
-                            <MudSelectItem Value="@("Standard")">Standard (@@%#*+=-:. )</MudSelectItem>
-                            <MudSelectItem Value="@("Dense")">Dense (70-char)</MudSelectItem>
-                            <MudSelectItem Value="@("Blocks")">Blocks (&#9608;&#9619;&#9618;&#9617; )</MudSelectItem>
-                            <MudSelectItem Value="@("Minimal")">Minimal (#+-. )</MudSelectItem>
-                            <MudSelectItem Value="@("Custom")">Custom ramp</MudSelectItem>
-                        </MudSelect>
-
-                        @if (_rampPreset == "Custom")
-                        {
-                            <MudTextField T="string"
-                                          Label="Custom characters"
-                                          Variant="Variant.Outlined"
-                                          Margin="Margin.Dense"
-                                          Value="_customRamp"
-                                          ValueChanged="OnCustomRampChanged"
-                                          HelperText="Darkest/dense on left to space on right" />
-                        }
-
-                        <MudSelect T="AsciiColorMode"
-                                   Label="Color output"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   Value="_asciiColorMode"
-                                   ValueChanged="OnAsciiColorModeChanged">
-                            <MudSelectItem Value="AsciiColorMode.FullColorHtml">Full color</MudSelectItem>
-                            <MudSelectItem Value="AsciiColorMode.MatrixGreen">Phosphor green</MudSelectItem>
-                            <MudSelectItem Value="AsciiColorMode.Monochrome">Monochrome</MudSelectItem>
-                        </MudSelect>
-                    </div>
-                }
-                else
-                {
-                    <div class="flex flex-col gap-3 pt-1">
-                        <MudSelect T="Guid"
-                                   Label="Palette"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   Value="_selectedPaletteId"
-                                   ValueChanged="OnPaletteChanged">
-                            @foreach (var palette in _palettes)
-                            {
-                                <MudSelectItem Value="@palette.Id">@palette.Name</MudSelectItem>
-                            }
-                        </MudSelect>
-
-                        @if (ActivePaletteColors.Length > 0)
-                        {
-                            <div class="flex flex-wrap gap-1.5 rounded-[4px] border border-[#2d2d2d] bg-[#181818] p-2.5">
-                                @foreach (var hex in ActivePaletteColors)
-                                {
-                                    var isPaintActive = string.Equals(StudioState.PrimaryColor, hex, StringComparison.OrdinalIgnoreCase)
-                                        && StudioState.ActiveTool != StudioTool.Eraser;
-                                    <button type="button"
-                                            title="@($"Select {hex}")"
-                                            @onclick="() => SelectPaintColor(hex)"
-                                            class="@(isPaintActive ? "border-[#e5a030] ring-1 ring-[#e5a030]" : "border-[#3e3e3e] hover:border-[#6a6760]") px-control h-6 w-6 rounded-[2px] border transition-colors duration-150 cursor-pointer"
-                                            style="@($"background-color: {hex};")">
-                                    </button>
-                                }
-                            </div>
-                        }
-
-                        <MudSwitch T="bool"
-                                   Value="_applyDithering"
-                                   ValueChanged="OnDitheringChanged"
-                                   Color="Color.Primary"
-                                   Label="Floyd-Steinberg dithering"
-                                   Size="Size.Small" />
-                    </div>
-                }
-            </div>
-
-            @* Group 2: Source Image *@
-            <div class="px-well flex flex-col gap-3 p-3.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-sm font-semibold text-[#eae6df]">Source image</span>
-                    <span class="font-mono text-[11px] text-[#96928b]">Max 5 MB</span>
-                </div>
-
-                <MudFileUpload T="IBrowserFile"
-                               Accept=".png,.jpg,.jpeg,.webp"
-                               MaximumFileCount="1"
-                               FilesChanged="OnFileUploadedAsync">
-                    <CustomContent Context="fileUpload">
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Default"
-                                   FullWidth="true"
-                                   StartIcon="@Icons.Material.Outlined.UploadFile"
-                                   OnClick="@fileUpload.OpenFilePickerAsync">
-                            Upload PNG / JPG / WebP
-                        </MudButton>
-                    </CustomContent>
-                </MudFileUpload>
-
-                <div class="flex items-center justify-between gap-2 rounded-[4px] border border-[#2d2d2d] bg-[#181818] px-3 py-2">
-                    <div class="min-w-0 flex-1">
-                        <div class="truncate text-xs text-[#eae6df]" title="@_sourceFileName">
-                            @_sourceFileName
-                        </div>
-                        @if (_sourceBytes is null)
-                        {
-                            <div class="mt-0.5 text-[11px] text-[#96928b]">
-                                Upload an image to adjust sliders
-                            </div>
-                        }
-                    </div>
-                    <MudButton Variant="Variant.Text"
-                               Color="Color.Default"
-                               Size="Size.Small"
-                               OnClick="LoadSampleImageAsync">
-                        Load sample
-                    </MudButton>
-                </div>
-            </div>
-
-            @* Group 3: Adjustments *@
-            <div class="px-well flex flex-col gap-3.5 p-3.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-sm font-semibold text-[#eae6df]">Adjustments</span>
-                    @if (HasModifiedConversionSettings)
-                    {
-                        <button type="button"
-                                @onclick="ResetConversionSettingsAsync"
-                                class="px-control rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-2 py-0.5 text-[11px] text-[#96928b] hover:border-[#505050] hover:text-[#eae6df] transition-colors duration-150 cursor-pointer">
-                            Reset
-                        </button>
-                    }
-                </div>
-
-                @if (_mode == ProjectMode.Ascii)
-                {
-                    <div class="flex flex-col gap-1">
-                        <div class="flex justify-between text-xs text-[#eae6df]">
-                            <span>Columns</span>
-                            <span class="font-mono text-[11px] text-[#96928b]">@_asciiWidth</span>
-                        </div>
-                        <MudSlider T="int"
-                                   Value="_asciiWidth"
-                                   ValueChanged="OnAsciiWidthChanged"
-                                   Min="16"
-                                   Max="160"
-                                   Step="4"
-                                   Color="Color.Primary" />
-                    </div>
-                }
-                else
-                {
-                    <div class="flex flex-col gap-1">
-                        <div class="flex justify-between text-xs text-[#eae6df]">
-                            <span>Grid size</span>
-                            <span class="font-mono text-[11px] text-[#96928b]">@_pixelGridSize&times;@_pixelGridSize</span>
-                        </div>
-                        <MudSlider T="int"
-                                   Value="_pixelGridSize"
-                                   ValueChanged="OnPixelGridSizeChanged"
-                                   Min="8"
-                                   Max="128"
-                                   Step="4"
-                                   Color="Color.Primary" />
-                    </div>
-                }
-
-                <div class="flex flex-col gap-1">
-                    <div class="flex justify-between text-xs text-[#eae6df]">
-                        <span>Brightness</span>
-                        <span class="font-mono text-[11px] text-[#96928b]">@_brightness.ToString("0.00", CultureInfo.InvariantCulture)</span>
-                    </div>
-                    <MudSlider T="float"
-                               Value="_brightness"
-                               ValueChanged="OnBrightnessChanged"
-                               Min="0.30f"
-                               Max="2.00f"
-                               Step="0.05f"
-                               Color="Color.Primary" />
-                </div>
-
-                <div class="flex flex-col gap-1">
-                    <div class="flex justify-between text-xs text-[#eae6df]">
-                        <span>Contrast</span>
-                        <span class="font-mono text-[11px] text-[#96928b]">@_contrast.ToString("0.00", CultureInfo.InvariantCulture)</span>
-                    </div>
-                    <MudSlider T="float"
-                               Value="_contrast"
-                               ValueChanged="OnContrastChanged"
-                               Min="0.30f"
-                               Max="2.00f"
-                               Step="0.05f"
-                               Color="Color.Primary" />
-                </div>
-
-                <MudSwitch T="bool"
-                           Value="_invertBrightness"
-                           ValueChanged="OnInvertChanged"
-                           Color="Color.Primary"
-                           Label="Invert brightness"
-                           Size="Size.Small" />
-            </div>
-        </div>
-    </aside>
-
-    @* ===================================================================== *@
-    @* 3. RIGHT WORKSPACE COLUMN (Canvas Stage + Timeline with 12px gap)     *@
-    @* ===================================================================== *@
     <div class="flex min-w-0 flex-1 flex-col gap-3 overflow-hidden">
-        @* Canvas Stage Panel *@
-        <section class="px-panel flex min-h-0 flex-1 flex-col overflow-hidden">
-            @* Stage Toolbar *@
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2d2d2d] px-4 py-2.5">
-                <div class="flex items-center gap-3">
-                    <span class="text-sm font-semibold text-[#eae6df]">
-                        @(_mode == ProjectMode.Ascii ? "ASCII stage" : "Pixel art stage")
-                    </span>
+        <StudioStage />
 
-                    @if (_mode == ProjectMode.Ascii && _asciiResult is not null)
-                    {
-                        <span class="px-tag border border-[#2d2d2d] bg-[#212121] px-2 py-0.5 font-mono text-[11px] text-[#96928b]">
-                            @_asciiResult.Columns&times;@_asciiResult.Rows chars
-                        </span>
-                    }
-                    else if (_mode == ProjectMode.PixelArt && _pixelResult is not null)
-                    {
-                        <span class="px-tag border border-[#2d2d2d] bg-[#212121] px-2 py-0.5 font-mono text-[11px] text-[#96928b]">
-                            @_pixelResult.Width&times;@_pixelResult.Height px
-                        </span>
-                    }
-
-                    @if (_isConverting)
-                    {
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
-                    }
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2.5">
-                    <MudSwitch T="bool"
-                               Value="StudioState.QuickPaintEnabled"
-                               ValueChanged="OnQuickPaintToggled"
-                               Color="Color.Primary"
-                               Label="Edit canvas"
-                               Size="Size.Small" />
-
-                    <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
-
-                    @if (_mode == ProjectMode.Ascii)
-                    {
-                        <div class="px-well flex h-8 items-center gap-1 px-2 text-xs">
-                            <span class="text-[#96928b]">Font</span>
-                            <button type="button" @onclick="() => AdjustAsciiFont(-1)" class="px-control px-1.5 text-[#eae6df] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
-                            <span class="w-9 text-center font-mono text-[11px] text-[#eae6df]">@(_asciiFontSizePx)px</span>
-                            <button type="button" @onclick="() => AdjustAsciiFont(1)" class="px-control px-1.5 text-[#eae6df] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
-                        </div>
-
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Default"
-                                   Size="Size.Small"
-                                   StartIcon="@Icons.Material.Outlined.ContentCopy"
-                                   Disabled="@(_asciiResult is null)"
-                                   OnClick="CopyAsciiPlainTextAsync">
-                            Copy text
-                        </MudButton>
-                    }
-                    else
-                    {
-                        <MudSwitch T="bool"
-                                   Value="StudioState.ShowGrid"
-                                   ValueChanged="OnGridToggled"
-                                   Color="Color.Primary"
-                                   Label="Grid"
-                                   Size="Size.Small" />
-                    }
-
-                    <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
-
-                    <div class="px-well flex h-8 items-center gap-1 px-2 text-xs">
-                        <button type="button" title="Zoom out" @onclick="() => AdjustZoom(-15)" class="px-control px-1.5 text-[#eae6df] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
-                        <button type="button" title="Reset zoom to 100%" @onclick="ResetZoom" class="px-control w-11 text-center font-mono text-[11px] text-[#eae6df] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">@(StudioState.ZoomPercent)%</button>
-                        <button type="button" title="Zoom in" @onclick="() => AdjustZoom(15)" class="px-control px-1.5 text-[#eae6df] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
-                    </div>
-                </div>
-            </div>
-
-            @* Canvas Edit Sub-Toolbar *@
-            @if (StudioState.QuickPaintEnabled)
-            {
-                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2d2d2d] bg-[#212121] px-4 py-2">
-                    <div class="flex flex-wrap items-center gap-2 text-xs">
-                        @if (_mode == ProjectMode.Ascii)
-                        {
-                            <label class="text-[#96928b]">Glyph</label>
-                            <input type="text"
-                                   maxlength="1"
-                                   value="@StudioState.ActiveAsciiGlyph"
-                                   onfocus="this.select()"
-                                   @oninput="OnPaintGlyphInput"
-                                   class="px-control h-8 w-8 rounded-[4px] border border-[#3e3e3e] bg-[#181818] text-center font-mono text-xs text-[#eae6df] focus:outline-none" />
-
-                            <div class="hidden items-center gap-1 xl:flex">
-                                @foreach (var g in _quickAsciiGlyphs)
-                                {
-                                    var selected = StudioState.ActiveAsciiGlyph == g;
-                                    <button type="button"
-                                            @onclick="() => SelectQuickGlyph(g)"
-                                            class="@(selected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#262626] text-[#eae6df] hover:bg-[#2e2e2e]") px-control h-8 w-7 rounded-[4px] border font-mono text-xs transition-colors duration-150 cursor-pointer">
-                                        @(g == ' ' ? "␣" : g.ToString())
-                                    </button>
-                                }
-                            </div>
-                        }
-
-                        <div class="flex items-center gap-2">
-                            <input type="color"
-                                   value="@StudioState.PrimaryColor"
-                                   @oninput="OnPaintColorInput"
-                                   title="Pick ink color"
-                                   class="px-control h-8 w-8 cursor-pointer rounded-[4px] border border-[#3e3e3e] bg-[#181818] p-0.5" />
-                            <span class="font-mono text-[11px] text-[#96928b]">@StudioState.PrimaryColor</span>
-                        </div>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Default"
-                                   Size="Size.Small"
-                                   StartIcon="@Icons.Material.Outlined.Undo"
-                                   Disabled="@(_undoStack.Count == 0)"
-                                   OnClick="UndoCanvasEdit">
-                            Undo
-                        </MudButton>
-
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Error"
-                                   Size="Size.Small"
-                                   StartIcon="@Icons.Material.Outlined.DeleteSweep"
-                                   Disabled="@(!HasActiveCanvas)"
-                                   OnClick="ClearCanvasWithConfirmAsync">
-                            Clear canvas
-                        </MudButton>
-                    </div>
-                </div>
-            }
-
-            @* Checkerboard Canvas Stage (m-auto prevents top/left scroll clipping) *@
-            <div class="pixcii-checkerboard flex flex-1 overflow-auto p-6">
-                @if (_mode == ProjectMode.Ascii && _asciiResult is not null)
-                {
-                    var onionAscii = GetOnionSkinAscii();
-                    var scaleStr = (StudioState.ZoomPercent / 100.0).ToString("0.##", CultureInfo.InvariantCulture);
-
-                    <div class="relative m-auto rounded-[6px] border border-[#3e3e3e] bg-[#141414] p-4"
-                         style="@($"transform: scale({scaleStr}); transform-origin: center center;")">
-                        <div class="relative inline-block">
-                            @if (onionAscii is not null)
-                            {
-                                <pre class="pointer-events-none absolute inset-0 m-0 font-mono leading-[1.15] whitespace-pre opacity-30 select-none"
-                                     style="@($"font-size: {_asciiFontSizePx}px;")">@((MarkupString)onionAscii.ColoredHtml)</pre>
-                            }
-
-                            @if (StudioState.QuickPaintEnabled)
-                            {
-                                <pre class="relative z-10 m-0 font-mono leading-[1.15] select-none whitespace-pre"
-                                     style="@($"font-size: {_asciiFontSizePx}px;")">@for (var r = 0; r < _asciiResult.Rows; r++)
-                                {
-                                    var row = r;
-                                    for (var c = 0; c < _asciiResult.Columns; c++)
-                                    {
-                                        var col = c;
-                                        var cell = _asciiResult.Grid[row, col];
-                                        <span @onclick="() => HandleAsciiCellClick(row, col)"
-                                              class="cursor-crosshair hover:outline hover:outline-1 hover:outline-[#e5a030]"
-                                              style="@($"color: {cell.HexColor};")">@cell.Glyph</span>
-                                    }
-                                    @("\n")
-                                }</pre>
-                            }
-                            else
-                            {
-                                <pre class="relative z-10 m-0 font-mono leading-[1.15] select-text whitespace-pre"
-                                     style="@($"font-size: {_asciiFontSizePx}px;")">@((MarkupString)_asciiResult.ColoredHtml)</pre>
-                            }
-                        </div>
-                    </div>
-                }
-                else if (_mode == ProjectMode.PixelArt && _pixelResult is not null)
-                {
-                    var baseWidthPx = Math.Clamp(_pixelResult.Width * 10, 280, 520);
-                    var scaledWidthPx = Math.Max(1, (int)Math.Round(baseWidthPx * (StudioState.ZoomPercent / 100.0)));
-                    var scaledHeightPx = Math.Max(1, (int)Math.Round(scaledWidthPx * ((double)_pixelResult.Height / _pixelResult.Width)));
-                    var onionPixelBase64 = GetOnionSkinPixelBase64();
-
-                    <div class="pixcii-checkerboard relative m-auto shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e]"
-                         style="@($"width: {scaledWidthPx}px; height: {scaledHeightPx}px;")">
-                        @if (!string.IsNullOrEmpty(onionPixelBase64))
-                        {
-                            <img src="@($"data:image/png;base64,{onionPixelBase64}")"
-                                 alt="Onion skin previous frame"
-                                 class="pixelated pointer-events-none absolute inset-0 block h-full w-full opacity-30 select-none"
-                                 style="image-rendering: pixelated;" />
-                        }
-
-                        <img src="@_pixelResult.DataUrl"
-                             alt="Converted pixel art"
-                             class="pixelated relative z-10 block h-full w-full select-none"
-                             style="image-rendering: pixelated;" />
-
-                        @if (StudioState.ShowGrid)
-                        {
-                            <div class="pointer-events-none absolute inset-0 z-20 opacity-25"
-                                 style="@($"background-image: linear-gradient(to right, #96928b 1px, transparent 1px), linear-gradient(to bottom, #96928b 1px, transparent 1px); background-size: calc(100% / {_pixelResult.Width}) calc(100% / {_pixelResult.Height});")">
-                            </div>
-                        }
-
-                        @if (StudioState.QuickPaintEnabled)
-                        {
-                            <div class="absolute inset-0 z-30 grid"
-                                 style="@($"grid-template-columns: repeat({_pixelResult.Width}, minmax(0, 1fr)); grid-template-rows: repeat({_pixelResult.Height}, minmax(0, 1fr));")">
-                                @for (var r = 0; r < _pixelResult.Height; r++)
-                                {
-                                    var row = r;
-                                    @for (var c = 0; c < _pixelResult.Width; c++)
-                                    {
-                                        var col = c;
-                                        <button type="button"
-                                                title="@($"({col}, {row})")"
-                                                @onclick="() => HandlePixelCellClick(row, col)"
-                                                class="h-full w-full border-0 bg-transparent p-0 cursor-crosshair hover:bg-white/15">
-                                        </button>
-                                    }
-                                }
-                            </div>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <div class="px-well m-auto border-dashed px-8 py-10 text-center text-xs text-[#96928b]">
-                        Upload an image or click Load sample in the left panel
-                    </div>
-                }
-            </div>
-        </section>
-
-        @* Bottom Timeline Panel *@
-        <AnimationTimeline Mode="_mode"
+        <AnimationTimeline Mode="StudioState.CurrentProjectMode"
                            HasCanvasContent="HasActiveCanvas"
                            OnCaptureCurrentCanvas="CaptureCurrentCanvasAsFrame"
                            OnGenerateFx="GenerateInstantFxAsync" />
@@ -563,703 +30,92 @@
 @code {
     [Parameter] public Guid? ProjectId { get; set; }
 
-    private const long MaxUploadSizeBytes = 5 * 1024 * 1024;
-    private const int MaxUndoDepth = 20;
-
-    private sealed record UndoSnapshot(ProjectMode Mode, AsciiResult? Ascii, PixelArtResult? Pixel);
-
-    private static readonly char[] _quickAsciiGlyphs = ['@', '#', '%', '*', '+', '=', '-', ':', '.', ' '];
-
-    private static readonly (StudioTool Tool, string Label, string Icon)[] _railTools =
-    [
-        (StudioTool.Pencil, "Pencil", Icons.Material.Outlined.Edit),
-        (StudioTool.Eraser, "Eraser", Icons.Material.Outlined.AutoFixOff),
-        (StudioTool.AsciiBrush, "ASCII brush", Icons.Material.Outlined.TextFields),
-        (StudioTool.FillBucket, "Fill", Icons.Material.Outlined.FormatColorFill),
-        (StudioTool.Eyedropper, "Picker", Icons.Material.Outlined.Colorize)
-    ];
-
-    private Guid? _loadedProjectId;
-    private string _projectTitle = "Untitled Sprite";
-    private string _authorName = "Classmate";
-    private bool _isPublic;
-    private ProjectMode _mode = ProjectMode.Ascii;
-    private byte[]? _sourceBytes;
-    private string _sourceFileName = "sample-synthwave.png";
-
-    private int _asciiWidth = 64;
-    private int _pixelGridSize = 32;
-    private float _brightness = 1.0f;
-    private float _contrast = 1.0f;
-    private bool _invertBrightness;
-
-    private string _rampPreset = "Standard";
-    private string _customRamp = AsciiRamps.Standard;
-    private AsciiColorMode _asciiColorMode = AsciiColorMode.FullColorHtml;
-
-    private IReadOnlyList<CustomPalette> _palettes = [];
-    private Guid _selectedPaletteId;
-    private bool _applyDithering;
-
-    private bool _isConverting;
-    private int _asciiFontSizePx = 11;
-
-    private AsciiResult? _asciiResult;
-    private PixelArtResult? _pixelResult;
-
-    private readonly List<UndoSnapshot> _undoStack = [];
-
-    private CancellationTokenSource? _debounceCts;
+    private bool _checkedRecoveryDraft;
 
     private bool HasActiveCanvas =>
-        (_mode == ProjectMode.Ascii && _asciiResult is not null) ||
-        (_mode == ProjectMode.PixelArt && _pixelResult is not null);
-
-    private bool HasModifiedConversionSettings =>
-        Math.Abs(_brightness - 1.0f) > 0.01f ||
-        Math.Abs(_contrast - 1.0f) > 0.01f ||
-        _invertBrightness;
-
-    private string[] ActivePaletteColors =>
-        _palettes.FirstOrDefault(p => p.Id == _selectedPaletteId)?.HexColors ?? ["#0F380F", "#306230", "#8BAC0F", "#9BBC0F"];
+        (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is not null) ||
+        (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is not null);
 
     protected override async Task OnInitializedAsync()
     {
         StudioState.OnChange += HandleStudioStateChanged;
         StudioState.OnFrameSelected += HandleFrameSelected;
+        StudioState.OnStateRestored += HandleStateRestored;
         StudioState.RegisterSaveHandler(OpenSaveDialogAsync);
         StudioState.RegisterNewProjectHandler(StartNewProjectWithConfirmAsync);
 
-        _palettes = await ProjectService.GetPalettesAsync();
-        if (_palettes.Count > 0)
-        {
-            var pico8 = _palettes.FirstOrDefault(p => p.Name == "PICO-8") ?? _palettes[0];
-            _selectedPaletteId = pico8.Id;
-        }
+        await Conversion.InitializePalettesAsync();
 
         if (!ProjectId.HasValue)
         {
             StudioState.ResetForNewProject();
-            await LoadSampleImageAsync();
+            Conversion.ResetForNewProject();
+            await Conversion.LoadSampleImageAsync();
         }
     }
 
     protected override async Task OnParametersSetAsync()
     {
-        if (ProjectId.HasValue && ProjectId.Value != _loadedProjectId)
+        if (ProjectId.HasValue && ProjectId.Value != StudioState.LoadedProjectId)
         {
             await LoadSavedProjectAsync(ProjectId.Value);
         }
-        else if (!ProjectId.HasValue && _loadedProjectId.HasValue)
+        else if (!ProjectId.HasValue && StudioState.LoadedProjectId.HasValue)
         {
             await ResetWorkspaceToFreshSampleAsync();
         }
     }
 
-    private async Task ResetWorkspaceToFreshSampleAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        _loadedProjectId = null;
-        _projectTitle = "Untitled Sprite";
-        _authorName = "Classmate";
-        _isPublic = false;
-        _mode = ProjectMode.Ascii;
-        _asciiWidth = 64;
-        _pixelGridSize = 32;
-        _brightness = 1.0f;
-        _contrast = 1.0f;
-        _invertBrightness = false;
-        _rampPreset = "Standard";
-        _customRamp = AsciiRamps.Standard;
-        _asciiColorMode = AsciiColorMode.FullColorHtml;
-        _asciiResult = null;
-        _pixelResult = null;
-        _undoStack.Clear();
-
-        StudioState.ResetForNewProject();
-        await LoadSampleImageAsync();
-    }
-
-    private async Task LoadSampleImageAsync()
-    {
-        _sourceBytes = MediaConversionService.CreateSampleArtworkPng(128);
-        _sourceFileName = "sample-synthwave.png";
-        await RunConversionAsync(CancellationToken.None);
-    }
-
-    private async Task OnFileUploadedAsync(IBrowserFile? file)
-    {
-        if (file is null)
+        if (!firstRender || _checkedRecoveryDraft)
         {
             return;
         }
 
-        if (file.Size > MaxUploadSizeBytes)
-        {
-            Snackbar.Add("Image exceeds the 5 MB limit.", Severity.Warning);
-            return;
-        }
+        _checkedRecoveryDraft = true;
+        AutosaveService.MarkCircuitReady();
 
-        try
-        {
-            await using var stream = file.OpenReadStream(MaxUploadSizeBytes);
-            await using var ms = new MemoryStream();
-            await stream.CopyToAsync(ms);
-
-            _sourceBytes = ms.ToArray();
-            _sourceFileName = file.Name;
-            _undoStack.Clear();
-            await RunConversionAsync(CancellationToken.None);
-            StudioState.MarkDirty();
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Failed to load image: {ex.Message}", Severity.Error);
-        }
-    }
-
-    private async Task OnModeChangedAsync(ProjectMode mode)
-    {
-        if (mode == _mode)
+        var draft = await AutosaveService.GetPendingDraftAsync();
+        if (draft is null)
         {
             return;
         }
 
-        if (StudioState.Frames.Count > 0)
+        var hasDraftContent = draft.Frames.Count > 0 ||
+                              !string.IsNullOrEmpty(draft.CanvasAsciiJson) ||
+                              !string.IsNullOrEmpty(draft.CanvasPixelJson);
+        if (!hasDraftContent || (ProjectId.HasValue && draft.ProjectId != ProjectId))
         {
-            var confirmed = await ShowConfirmAsync(
-                "Switch mode and clear timeline?",
-                $"Switching to {(mode == ProjectMode.Ascii ? "ASCII" : "Pixel art")} mode will clear your {StudioState.Frames.Count} timeline {(StudioState.Frames.Count == 1 ? "frame" : "frames")}.",
-                "ASCII and Pixel art frames cannot be mixed in the same timeline.",
-                "Switch mode",
-                isDestructive: true);
-
-            if (!confirmed)
-            {
-                StateHasChanged();
-                return;
-            }
-
-            StudioState.ClearFrames();
+            return;
         }
 
-        _mode = mode;
-        _undoStack.Clear();
-        StudioState.SetMode(mode);
+        var localTime = draft.SavedAtUtc.ToLocalTime().ToString("g");
+        var confirmed = await ShowConfirmAsync(
+            "Recover unsaved work?",
+            $"Found an unsaved draft for \"{draft.ProjectName}\" from {localTime}.",
+            $"{draft.Mode} · {draft.Frames.Count} {(draft.Frames.Count == 1 ? "frame" : "frames")}. Restore it or discard?",
+            "Restore draft",
+            isDestructive: false);
 
-        if (_sourceBytes is not null && _sourceBytes.Length > 0)
+        if (confirmed)
         {
-            await RunConversionAsync(CancellationToken.None);
+            AutosaveService.ApplyRecoveryDraft(draft);
+            StateHasChanged();
+            Snackbar.Add($"Recovered \"{draft.ProjectName}\".", Severity.Info);
         }
         else
         {
-            await LoadSampleImageAsync();
+            await AutosaveService.ClearDraftAsync();
         }
     }
 
-    private void OnAsciiWidthChanged(int value)
+    private async Task ResetWorkspaceToFreshSampleAsync()
     {
-        _asciiWidth = value;
-        ScheduleDebouncedConversion();
+        StudioState.ResetForNewProject();
+        Conversion.ResetForNewProject();
+        await Conversion.LoadSampleImageAsync();
     }
-
-    private void OnPixelGridSizeChanged(int value)
-    {
-        _pixelGridSize = value;
-        ScheduleDebouncedConversion();
-    }
-
-    private void OnBrightnessChanged(float value)
-    {
-        _brightness = value;
-        ScheduleDebouncedConversion();
-    }
-
-    private void OnContrastChanged(float value)
-    {
-        _contrast = value;
-        ScheduleDebouncedConversion();
-    }
-
-    private void OnInvertChanged(bool value)
-    {
-        _invertBrightness = value;
-        ScheduleDebouncedConversion();
-    }
-
-    private async Task ResetConversionSettingsAsync()
-    {
-        _brightness = 1.0f;
-        _contrast = 1.0f;
-        _invertBrightness = false;
-        await RunConversionAsync(CancellationToken.None);
-    }
-
-    private void OnRampPresetChanged(string preset)
-    {
-        _rampPreset = preset;
-        if (preset != "Custom")
-        {
-            _customRamp = ResolveRamp(preset);
-        }
-        ScheduleDebouncedConversion();
-    }
-
-    private void OnCustomRampChanged(string value)
-    {
-        _customRamp = string.IsNullOrEmpty(value) ? AsciiRamps.Standard : value;
-        ScheduleDebouncedConversion();
-    }
-
-    private void OnAsciiColorModeChanged(AsciiColorMode colorMode)
-    {
-        _asciiColorMode = colorMode;
-        if (_sourceBytes is not null && _sourceBytes.Length > 0)
-        {
-            ScheduleDebouncedConversion();
-        }
-        else if (_asciiResult is not null)
-        {
-            var (plain, html) = MediaConversionService.BuildAsciiTextAndHtml(_asciiResult.Grid, _asciiColorMode);
-            _asciiResult = _asciiResult with { PlainText = plain, ColoredHtml = html };
-            StudioState.SetActiveCanvas(_mode, _asciiResult, _pixelResult);
-        }
-    }
-
-    private void OnPaletteChanged(Guid paletteId)
-    {
-        _selectedPaletteId = paletteId;
-        var colors = ActivePaletteColors;
-        if (colors.Length > 0)
-        {
-            StudioState.SetPrimaryColor(colors[0]);
-        }
-        ScheduleDebouncedConversion();
-    }
-
-    private void OnDitheringChanged(bool enabled)
-    {
-        _applyDithering = enabled;
-        ScheduleDebouncedConversion();
-    }
-
-    private void ScheduleDebouncedConversion()
-    {
-        if (_sourceBytes is null || _sourceBytes.Length == 0)
-        {
-            return;
-        }
-
-        _debounceCts?.Cancel();
-        _debounceCts?.Dispose();
-        _debounceCts = new CancellationTokenSource();
-        var token = _debounceCts.Token;
-        _ = DebounceAndConvertAsync(token);
-    }
-
-    private async Task DebounceAndConvertAsync(CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(120, token);
-            await InvokeAsync(() => RunConversionAsync(token));
-        }
-        catch (OperationCanceledException)
-        {
-        }
-    }
-
-    private async Task RunConversionAsync(CancellationToken token)
-    {
-        if (_sourceBytes is null || _sourceBytes.Length == 0)
-        {
-            return;
-        }
-
-        _isConverting = true;
-        StateHasChanged();
-
-        try
-        {
-            var bytes = _sourceBytes;
-            if (_mode == ProjectMode.Ascii)
-            {
-                var ramp = _rampPreset == "Custom" ? _customRamp : ResolveRamp(_rampPreset);
-                if (string.IsNullOrEmpty(ramp))
-                {
-                    ramp = AsciiRamps.Standard;
-                }
-
-                var result = await Task.Run(
-                    () => ConversionService.ConvertToAsciiAsync(
-                        bytes,
-                        targetWidth: _asciiWidth,
-                        characterRamp: ramp,
-                        invertBrightness: _invertBrightness,
-                        colorMode: _asciiColorMode,
-                        brightness: _brightness,
-                        contrast: _contrast,
-                        ct: token),
-                    token);
-
-                if (!token.IsCancellationRequested)
-                {
-                    _asciiResult = result;
-                    StudioState.SetActiveCanvas(_mode, _asciiResult, _pixelResult);
-                }
-            }
-            else
-            {
-                var palette = ActivePaletteColors;
-                var result = await Task.Run(
-                    () => ConversionService.ConvertToPixelArtAsync(
-                        bytes,
-                        gridSize: _pixelGridSize,
-                        hexPalette: palette,
-                        applyDithering: _applyDithering,
-                        brightness: _brightness,
-                        contrast: _contrast,
-                        invertBrightness: _invertBrightness,
-                        ct: token),
-                    token);
-
-                if (!token.IsCancellationRequested)
-                {
-                    _pixelResult = result;
-                    StudioState.SetActiveCanvas(_mode, _asciiResult, _pixelResult);
-                }
-            }
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Conversion error: {ex.Message}", Severity.Error);
-        }
-        finally
-        {
-            _isConverting = false;
-            StateHasChanged();
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // Interactive Canvas Tool Execution
-    // -------------------------------------------------------------------------
-
-    private void HandleAsciiCellClick(int row, int col)
-    {
-        if (_asciiResult is null)
-        {
-            return;
-        }
-
-        switch (StudioState.ActiveTool)
-        {
-            case StudioTool.Eyedropper:
-            {
-                var picked = _asciiResult.Grid[row, col];
-                StudioState.SetPrimaryColor(picked.HexColor);
-                StudioState.SetActiveGlyph(picked.Glyph);
-                StudioState.SelectTool(StudioTool.Pencil);
-                Snackbar.Add($"Picked '{picked.Glyph}' · {picked.HexColor}", Severity.Info);
-                return;
-            }
-            case StudioTool.Eraser:
-                PushUndoSnapshot();
-                _asciiResult.Grid[row, col] = new AsciiCell(' ', "#EAE6DF");
-                CommitAsciiCanvasEdit();
-                return;
-            case StudioTool.FillBucket:
-                PushUndoSnapshot();
-                FloodFillAscii(row, col, StudioState.ActiveAsciiGlyph, StudioState.PrimaryColor);
-                CommitAsciiCanvasEdit();
-                return;
-            default:
-                PushUndoSnapshot();
-                _asciiResult.Grid[row, col] = new AsciiCell(StudioState.ActiveAsciiGlyph, StudioState.PrimaryColor);
-                CommitAsciiCanvasEdit();
-                return;
-        }
-    }
-
-    private void HandlePixelCellClick(int row, int col)
-    {
-        if (_pixelResult is null)
-        {
-            return;
-        }
-
-        switch (StudioState.ActiveTool)
-        {
-            case StudioTool.Eyedropper:
-            {
-                var picked = _pixelResult.HexGrid[row, col];
-                if (string.IsNullOrEmpty(picked))
-                {
-                    StudioState.SelectTool(StudioTool.Eraser);
-                    Snackbar.Add("Picked transparent pixel (Eraser).", Severity.Info);
-                }
-                else
-                {
-                    StudioState.SetPrimaryColor(picked);
-                    StudioState.SelectTool(StudioTool.Pencil);
-                    Snackbar.Add($"Picked {picked}", Severity.Info);
-                }
-                return;
-            }
-            case StudioTool.Eraser:
-                PushUndoSnapshot();
-                _pixelResult.HexGrid[row, col] = string.Empty;
-                CommitPixelCanvasEdit();
-                return;
-            case StudioTool.FillBucket:
-                PushUndoSnapshot();
-                FloodFillPixel(row, col, StudioState.PrimaryColor);
-                CommitPixelCanvasEdit();
-                return;
-            default:
-                PushUndoSnapshot();
-                _pixelResult.HexGrid[row, col] = StudioState.PrimaryColor;
-                CommitPixelCanvasEdit();
-                return;
-        }
-    }
-
-    private void CommitAsciiCanvasEdit()
-    {
-        if (_asciiResult is null)
-        {
-            return;
-        }
-
-        if (_asciiColorMode == AsciiColorMode.Monochrome &&
-            !string.Equals(StudioState.PrimaryColor, "#EAE6DF", StringComparison.OrdinalIgnoreCase) &&
-            StudioState.ActiveTool != StudioTool.Eraser)
-        {
-            _asciiColorMode = AsciiColorMode.FullColorHtml;
-        }
-
-        var (plainText, coloredHtml) = MediaConversionService.BuildAsciiTextAndHtml(_asciiResult.Grid, _asciiColorMode);
-        _asciiResult = _asciiResult with { PlainText = plainText, ColoredHtml = coloredHtml };
-        StudioState.SetActiveCanvas(_mode, _asciiResult, _pixelResult);
-        StudioState.MarkDirty();
-
-        if (StudioState.ActiveFrame is not null)
-        {
-            StudioState.UpdateActiveFrameContent(FrameSerialization.SerializeAscii(_asciiResult, _asciiColorMode), null);
-        }
-    }
-
-    private void CommitPixelCanvasEdit()
-    {
-        if (_pixelResult is null)
-        {
-            return;
-        }
-
-        _pixelResult = MediaConversionService.RenderHexGridToPixelArt(_pixelResult.HexGrid);
-        StudioState.SetActiveCanvas(_mode, _asciiResult, _pixelResult);
-        StudioState.MarkDirty();
-
-        if (StudioState.ActiveFrame is not null)
-        {
-            StudioState.UpdateActiveFrameContent(
-                FrameSerialization.SerializePixelGrid(_pixelResult),
-                _pixelResult.Base64Png);
-        }
-    }
-
-    private void FloodFillAscii(int startRow, int startCol, char newGlyph, string newHex)
-    {
-        if (_asciiResult is null) return;
-        var rows = _asciiResult.Rows;
-        var cols = _asciiResult.Columns;
-        var target = _asciiResult.Grid[startRow, startCol];
-        if (target.Glyph == newGlyph && string.Equals(target.HexColor, newHex, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        var visited = new bool[rows, cols];
-        var queue = new Queue<(int r, int c)>();
-        queue.Enqueue((startRow, startCol));
-        visited[startRow, startCol] = true;
-
-        while (queue.Count > 0)
-        {
-            var (r, c) = queue.Dequeue();
-            _asciiResult.Grid[r, c] = new AsciiCell(newGlyph, newHex);
-
-            EnqueueAsciiNeighbor(r - 1, c, target, visited, queue);
-            EnqueueAsciiNeighbor(r + 1, c, target, visited, queue);
-            EnqueueAsciiNeighbor(r, c - 1, target, visited, queue);
-            EnqueueAsciiNeighbor(r, c + 1, target, visited, queue);
-        }
-    }
-
-    private void EnqueueAsciiNeighbor(int r, int c, AsciiCell target, bool[,] visited, Queue<(int r, int c)> queue)
-    {
-        if (_asciiResult is null || r < 0 || r >= _asciiResult.Rows || c < 0 || c >= _asciiResult.Columns || visited[r, c])
-        {
-            return;
-        }
-
-        var cell = _asciiResult.Grid[r, c];
-        if (cell.Glyph == target.Glyph && string.Equals(cell.HexColor, target.HexColor, StringComparison.OrdinalIgnoreCase))
-        {
-            visited[r, c] = true;
-            queue.Enqueue((r, c));
-        }
-    }
-
-    private void FloodFillPixel(int startRow, int startCol, string newHex)
-    {
-        if (_pixelResult is null) return;
-        var rows = _pixelResult.Height;
-        var cols = _pixelResult.Width;
-        var target = _pixelResult.HexGrid[startRow, startCol];
-        if (string.Equals(target, newHex, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        var visited = new bool[rows, cols];
-        var queue = new Queue<(int r, int c)>();
-        queue.Enqueue((startRow, startCol));
-        visited[startRow, startCol] = true;
-
-        while (queue.Count > 0)
-        {
-            var (r, c) = queue.Dequeue();
-            _pixelResult.HexGrid[r, c] = newHex;
-
-            EnqueuePixelNeighbor(r - 1, c, target, visited, queue);
-            EnqueuePixelNeighbor(r + 1, c, target, visited, queue);
-            EnqueuePixelNeighbor(r, c - 1, target, visited, queue);
-            EnqueuePixelNeighbor(r, c + 1, target, visited, queue);
-        }
-    }
-
-    private void EnqueuePixelNeighbor(int r, int c, string target, bool[,] visited, Queue<(int r, int c)> queue)
-    {
-        if (_pixelResult is null || r < 0 || r >= _pixelResult.Height || c < 0 || c >= _pixelResult.Width || visited[r, c])
-        {
-            return;
-        }
-
-        if (string.Equals(_pixelResult.HexGrid[r, c], target, StringComparison.OrdinalIgnoreCase))
-        {
-            visited[r, c] = true;
-            queue.Enqueue((r, c));
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // Canvas Clear & Undo
-    // -------------------------------------------------------------------------
-
-    private async Task ClearCanvasWithConfirmAsync()
-    {
-        if (!HasActiveCanvas)
-        {
-            return;
-        }
-
-        var confirmed = await ShowConfirmAsync(
-            "Clear canvas?",
-            "Are you sure you want to erase every cell on the current canvas?",
-            "You can restore the previous state using Undo.",
-            "Clear canvas",
-            isDestructive: true);
-
-        if (!confirmed)
-        {
-            return;
-        }
-
-        if (_mode == ProjectMode.Ascii && _asciiResult is not null)
-        {
-            PushUndoSnapshot();
-            for (var r = 0; r < _asciiResult.Rows; r++)
-            {
-                for (var c = 0; c < _asciiResult.Columns; c++)
-                {
-                    _asciiResult.Grid[r, c] = new AsciiCell(' ', "#EAE6DF");
-                }
-            }
-            CommitAsciiCanvasEdit();
-        }
-        else if (_mode == ProjectMode.PixelArt && _pixelResult is not null)
-        {
-            PushUndoSnapshot();
-            for (var r = 0; r < _pixelResult.Height; r++)
-            {
-                for (var c = 0; c < _pixelResult.Width; c++)
-                {
-                    _pixelResult.HexGrid[r, c] = string.Empty;
-                }
-            }
-            CommitPixelCanvasEdit();
-        }
-    }
-
-    private void PushUndoSnapshot()
-    {
-        AsciiResult? asciiCopy = null;
-        if (_asciiResult is not null)
-        {
-            asciiCopy = _asciiResult with { Grid = (AsciiCell[,])_asciiResult.Grid.Clone() };
-        }
-
-        PixelArtResult? pixelCopy = null;
-        if (_pixelResult is not null)
-        {
-            pixelCopy = _pixelResult with { HexGrid = (string[,])_pixelResult.HexGrid.Clone() };
-        }
-
-        _undoStack.Add(new UndoSnapshot(_mode, asciiCopy, pixelCopy));
-        if (_undoStack.Count > MaxUndoDepth)
-        {
-            _undoStack.RemoveAt(0);
-        }
-    }
-
-    private void UndoCanvasEdit()
-    {
-        if (_undoStack.Count == 0)
-        {
-            return;
-        }
-
-        var snapshot = _undoStack[^1];
-        _undoStack.RemoveAt(_undoStack.Count - 1);
-
-        if (snapshot.Mode == ProjectMode.Ascii && snapshot.Ascii is not null)
-        {
-            _asciiResult = snapshot.Ascii;
-            StudioState.SetActiveCanvas(_mode, _asciiResult, _pixelResult);
-            if (StudioState.ActiveFrame is not null)
-            {
-                StudioState.UpdateActiveFrameContent(FrameSerialization.SerializeAscii(_asciiResult, _asciiColorMode), null);
-            }
-        }
-        else if (snapshot.Mode == ProjectMode.PixelArt && snapshot.Pixel is not null)
-        {
-            _pixelResult = snapshot.Pixel;
-            StudioState.SetActiveCanvas(_mode, _asciiResult, _pixelResult);
-            if (StudioState.ActiveFrame is not null)
-            {
-                StudioState.UpdateActiveFrameContent(
-                    FrameSerialization.SerializePixelGrid(_pixelResult),
-                    _pixelResult.Base64Png);
-            }
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // Project Lifecycle (Load, New, Save)
-    // -------------------------------------------------------------------------
 
     private async Task LoadSavedProjectAsync(Guid projectId)
     {
@@ -1271,29 +127,7 @@
             return;
         }
 
-        _loadedProjectId = project.Id;
-        _projectTitle = project.Title;
-        _authorName = project.AuthorName;
-        _isPublic = project.IsPublic;
-        _mode = project.Mode;
-        _asciiResult = null;
-        _pixelResult = null;
-        _sourceBytes = null;
-        _sourceFileName = $"{project.Title} (saved frames)";
-        _undoStack.Clear();
-
-        _customRamp = string.IsNullOrWhiteSpace(project.CharacterRamp) ? AsciiRamps.Standard : project.CharacterRamp;
-        _rampPreset = MatchRampPreset(_customRamp);
-        _asciiWidth = Math.Clamp(project.Width, 16, 160);
-        _pixelGridSize = Math.Clamp(Math.Max(project.Width, project.Height), 8, 128);
-
-        var matchedPalette = _palettes.FirstOrDefault(p =>
-            string.Equals(p.Name, project.PaletteName, StringComparison.OrdinalIgnoreCase));
-        if (matchedPalette is not null)
-        {
-            _selectedPaletteId = matchedPalette.Id;
-        }
-
+        StudioState.ResetForNewProject();
         StudioState.SetLoadedProjectId(project.Id);
         StudioState.SetFps(Math.Clamp(project.Fps, 1, 24));
         StudioState.SetProjectMetadata(
@@ -1301,7 +135,9 @@
             project.Width,
             project.Height,
             StudioState.Fps,
-            project.Mode);
+            project.Mode,
+            project.AuthorName,
+            project.IsPublic);
 
         var loadedFrames = project.ArtFrames
             .OrderBy(f => f.OrderIndex)
@@ -1316,20 +152,37 @@
             })
             .ToList();
 
-        if (project.Mode == ProjectMode.PixelArt &&
-            loadedFrames.FirstOrDefault(f => !string.IsNullOrEmpty(f.PixelDataBase64))?.PixelDataBase64 is { } pngBase64)
+        byte[]? derivedSourceBytes = null;
+        if (project.Mode == ProjectMode.PixelArt && loadedFrames.Count > 0)
         {
-            try
+            var firstFrame = loadedFrames[0];
+            var grid = FrameSerialization.DeserializePixelGrid(firstFrame.AsciiContent);
+            if (grid is not null)
             {
-                _sourceBytes = Convert.FromBase64String(pngBase64);
+                derivedSourceBytes = MediaConversionService.RenderHexGridToPngBytes(grid);
             }
-            catch (FormatException)
+            else if (!string.IsNullOrEmpty(firstFrame.PixelDataBase64))
             {
-                _sourceBytes = null;
+                try
+                {
+                    derivedSourceBytes = Convert.FromBase64String(firstFrame.PixelDataBase64);
+                }
+                catch (FormatException)
+                {
+                    derivedSourceBytes = null;
+                }
             }
         }
 
-        StudioState.ReplaceFrames(loadedFrames);
+        Conversion.ApplyLoadedProjectSettings(
+            project.Width,
+            project.Height,
+            project.CharacterRamp,
+            project.PaletteName,
+            derivedSourceBytes,
+            $"{project.Title} (saved frames)");
+
+        StudioState.ReplaceFrames(loadedFrames, recordUndo: false);
         StudioState.MarkSaved();
 
         Snackbar.Add(
@@ -1356,6 +209,8 @@
             }
         }
 
+        await AutosaveService.ClearDraftAsync();
+
         if (ProjectId.HasValue)
         {
             Navigation.NavigateTo("/studio");
@@ -1376,10 +231,10 @@
 
         var parameters = new DialogParameters<SaveProjectDialog>
         {
-            { x => x.InitialTitle, _projectTitle },
-            { x => x.InitialAuthorName, _authorName },
-            { x => x.InitialIsPublic, _isPublic },
-            { x => x.AllowSaveAsCopy, _loadedProjectId.HasValue }
+            { x => x.InitialTitle, StudioState.ProjectName },
+            { x => x.InitialAuthorName, StudioState.AuthorName },
+            { x => x.InitialIsPublic, StudioState.IsPublic },
+            { x => x.AllowSaveAsCopy, StudioState.LoadedProjectId.HasValue }
         };
 
         var options = new DialogOptions
@@ -1400,17 +255,17 @@
         {
             var framesToSave = BuildFramesForSave();
             var (width, height) = GetCurrentDimensions();
-            var paletteName = _palettes.FirstOrDefault(p => p.Id == _selectedPaletteId)?.Name ?? "PICO-8";
-            var ramp = _rampPreset == "Custom" ? _customRamp : ResolveRamp(_rampPreset);
+            var paletteName = Conversion.SelectedPaletteName;
+            var ramp = Conversion.CurrentRamp;
 
             StudioProject saved;
-            if (_loadedProjectId.HasValue && !saveReq.SaveAsCopy)
+            if (StudioState.LoadedProjectId.HasValue && !saveReq.SaveAsCopy)
             {
                 saved = await ProjectService.UpdateProjectMetadataAsync(
-                    _loadedProjectId.Value,
+                    StudioState.LoadedProjectId.Value,
                     saveReq.Title,
                     saveReq.AuthorName,
-                    _mode,
+                    StudioState.CurrentProjectMode,
                     width,
                     height,
                     StudioState.Fps,
@@ -1424,7 +279,7 @@
                 saved = await ProjectService.CreateProjectAsync(
                     saveReq.Title,
                     saveReq.AuthorName,
-                    _mode,
+                    StudioState.CurrentProjectMode,
                     width,
                     height,
                     StudioState.Fps,
@@ -1434,20 +289,17 @@
                     initialFrames: framesToSave);
             }
 
-            _loadedProjectId = saved.Id;
-            _projectTitle = saved.Title;
-            _authorName = saved.AuthorName;
-            _isPublic = saved.IsPublic;
-            _sourceFileName = $"{saved.Title} (saved)";
-
             StudioState.SetLoadedProjectId(saved.Id);
             StudioState.SetProjectMetadata(
                 saved.Title,
                 width,
                 height,
                 StudioState.Fps,
-                _mode);
+                StudioState.CurrentProjectMode,
+                saved.AuthorName,
+                saved.IsPublic);
             StudioState.MarkSaved();
+            await AutosaveService.ClearDraftAsync();
 
             Snackbar.Add(
                 saved.IsPublic
@@ -1474,74 +326,78 @@
         }
 
         var durationMs = Math.Max(40, 1000 / StudioState.Fps);
-        if (_mode == ProjectMode.Ascii && _asciiResult is not null)
+        if (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is { } ascii)
         {
-            return [FrameSerialization.ToArtFrame(_asciiResult, 0, durationMs)];
+            return [FrameSerialization.ToArtFrame(ascii, 0, durationMs)];
         }
-        if (_mode == ProjectMode.PixelArt && _pixelResult is not null)
+        if (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is { } pixel)
         {
-            return [FrameSerialization.ToArtFrame(_pixelResult, 0, durationMs)];
+            return [FrameSerialization.ToPixelArtFrame(pixel.HexGrid, 0, durationMs)];
         }
         return [];
     }
 
     private (int Width, int Height) GetCurrentDimensions()
     {
-        if (_mode == ProjectMode.Ascii && _asciiResult is not null)
+        if (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is { } ascii)
         {
-            return (_asciiResult.Columns, _asciiResult.Rows);
+            return (ascii.Columns, ascii.Rows);
         }
-        if (_mode == ProjectMode.PixelArt && _pixelResult is not null)
+        if (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is { } pixel)
         {
-            return (_pixelResult.Width, _pixelResult.Height);
+            return (pixel.Width, pixel.Height);
         }
         return (32, 32);
     }
 
     private void ApplyFrameToCanvas(ArtFrame frame)
     {
-        if (_mode == ProjectMode.Ascii)
+        var ascii = StudioState.CurrentAscii;
+        var pixel = StudioState.CurrentPixel;
+
+        if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
         {
             var parsed = FrameSerialization.DeserializeAscii(
                 frame.AsciiContent,
                 MediaConversionService.BuildAsciiTextAndHtml);
             if (parsed is not null)
             {
-                _asciiResult = parsed;
+                ascii = parsed;
             }
         }
         else
         {
-            var grid = FrameSerialization.DeserializePixelGrid(frame.AsciiContent);
+            var grid = FrameSerialization.DeserializePixelGrid(frame.AsciiContent)
+                ?? MediaConversionService.DecodePngBase64ToHexGrid(frame.PixelDataBase64);
             if (grid is not null)
             {
-                _pixelResult = MediaConversionService.RenderHexGridToPixelArt(grid);
+                pixel = MediaConversionService.CreatePixelArtFromHexGrid(grid);
             }
         }
 
-        StudioState.SetActiveCanvas(_mode, _asciiResult, _pixelResult);
+        StudioState.SetActiveCanvas(StudioState.CurrentProjectMode, ascii, pixel);
     }
 
     private void CaptureCurrentCanvasAsFrame()
     {
         var durationMs = Math.Max(40, 1000 / StudioState.Fps);
 
-        if (_mode == ProjectMode.Ascii && _asciiResult is not null)
+        if (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is { } ascii)
         {
             var frame = new ArtFrame
             {
                 Id = Guid.NewGuid(),
                 OrderIndex = StudioState.Frames.Count,
-                AsciiContent = FrameSerialization.SerializeAscii(_asciiResult, _asciiColorMode),
+                AsciiContent = FrameSerialization.SerializeAscii(ascii, Conversion.AsciiColorMode),
                 PixelDataBase64 = null,
                 DurationMs = durationMs
             };
             StudioState.AddFrame(frame);
             Snackbar.Add($"Added frame #{StudioState.Frames.Count}.", Severity.Success);
         }
-        else if (_mode == ProjectMode.PixelArt && _pixelResult is not null)
+        else if (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is { } pixel)
         {
-            var frame = FrameSerialization.ToArtFrame(_pixelResult, StudioState.Frames.Count, durationMs);
+            var frame = FrameSerialization.ToPixelArtFrame(pixel.HexGrid, StudioState.Frames.Count, durationMs);
             StudioState.AddFrame(frame);
             Snackbar.Add($"Added frame #{StudioState.Frames.Count}.", Severity.Success);
         }
@@ -1564,17 +420,17 @@
             }
         }
 
-        if (_mode == ProjectMode.Ascii && _asciiResult is not null)
+        if (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is { } ascii)
         {
-            var generated = FxService.GenerateAsciiLoop(_asciiResult, preset, _asciiColorMode, StudioState.Fps);
-            StudioState.ReplaceFrames(generated);
+            var generated = FxService.GenerateAsciiLoop(ascii, preset, Conversion.AsciiColorMode, StudioState.Fps);
+            StudioState.ReplaceFrames(generated, recordUndo: true);
             StudioState.MarkDirty();
             Snackbar.Add($"Generated {generated.Count} frames.", Severity.Success);
         }
-        else if (_mode == ProjectMode.PixelArt && _pixelResult is not null)
+        else if (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is { } pixel)
         {
-            var generated = FxService.GeneratePixelArtLoop(_pixelResult, preset, ActivePaletteColors, StudioState.Fps);
-            StudioState.ReplaceFrames(generated);
+            var generated = FxService.GeneratePixelArtLoop(pixel, preset, Conversion.ActivePaletteColors, StudioState.Fps);
+            StudioState.ReplaceFrames(generated, recordUndo: true);
             StudioState.MarkDirty();
             Snackbar.Add($"Generated {generated.Count} frames.", Severity.Success);
         }
@@ -1595,107 +451,9 @@
         });
     }
 
-    private AsciiResult? GetOnionSkinAscii()
-    {
-        if (!StudioState.OnionSkinningEnabled || StudioState.IsPlaying || StudioState.PreviousFrame is not { } prev)
-        {
-            return null;
-        }
-
-        return FrameSerialization.DeserializeAscii(
-            prev.AsciiContent,
-            MediaConversionService.BuildAsciiTextAndHtml);
-    }
-
-    private string? GetOnionSkinPixelBase64()
-    {
-        if (!StudioState.OnionSkinningEnabled || StudioState.IsPlaying || StudioState.PreviousFrame is not { } prev)
-        {
-            return null;
-        }
-
-        return prev.PixelDataBase64;
-    }
-
-    private void OnQuickPaintToggled(bool enabled)
-    {
-        StudioState.SetQuickPaintEnabled(enabled);
-    }
-
-    private void SelectRailTool(StudioTool tool)
-    {
-        StudioState.SelectTool(tool);
-        if (!StudioState.QuickPaintEnabled)
-        {
-            StudioState.SetQuickPaintEnabled(true);
-        }
-    }
-
-    private void SelectPaintColor(string hex)
-    {
-        StudioState.SetPrimaryColor(hex);
-        if (StudioState.ActiveTool == StudioTool.Eraser)
-        {
-            StudioState.SelectTool(StudioTool.Pencil);
-        }
-    }
-
-    private void SelectQuickGlyph(char ch)
-    {
-        StudioState.SetActiveGlyph(ch);
-        if (StudioState.ActiveTool == StudioTool.Eraser)
-        {
-            StudioState.SelectTool(StudioTool.Pencil);
-        }
-    }
-
-    private void OnPaintGlyphInput(ChangeEventArgs e)
-    {
-        var str = e.Value?.ToString();
-        var next = string.IsNullOrEmpty(str) ? ' ' : str[^1];
-        StudioState.SetActiveGlyph(next);
-    }
-
-    private void OnPaintColorInput(ChangeEventArgs e)
-    {
-        var hex = e.Value?.ToString();
-        if (!string.IsNullOrWhiteSpace(hex))
-        {
-            SelectPaintColor(hex.ToUpperInvariant());
-        }
-    }
-
-    private void OnGridToggled(bool value) => StudioState.SetShowGrid(value);
-
-    private void AdjustAsciiFont(int delta)
-        => _asciiFontSizePx = Math.Clamp(_asciiFontSizePx + delta, 6, 28);
-
-    private void AdjustZoom(int delta)
-        => StudioState.SetZoom(StudioState.ZoomPercent + delta);
-
-    private void ResetZoom() => StudioState.SetZoom(100);
-
     private void HandleStudioStateChanged() => InvokeAsync(StateHasChanged);
 
-    private async Task CopyAsciiPlainTextAsync()
-    {
-        if (_asciiResult is null)
-        {
-            return;
-        }
-
-        try
-        {
-            var copied = await JS.InvokeAsync<bool>("pixciiDownload.copyText", _asciiResult.PlainText);
-            Snackbar.Add(
-                copied ? "Copied text to clipboard." : "Clipboard copy failed in this browser context.",
-                copied ? Severity.Success : Severity.Warning);
-        }
-        catch
-        {
-            Snackbar.Add("Clipboard copy failed in this browser context.", Severity.Warning);
-        }
-    }
+    private void HandleStateRestored() => InvokeAsync(StateHasChanged);
 
     private async Task<bool> ShowConfirmAsync(
         string title,
@@ -1725,30 +483,12 @@
         return result is { Canceled: false, Data: true };
     }
 
-    private static string MatchRampPreset(string ramp)
-    {
-        if (ramp == AsciiRamps.Standard) return "Standard";
-        if (ramp == AsciiRamps.Dense) return "Dense";
-        if (ramp == AsciiRamps.Blocks) return "Blocks";
-        if (ramp == AsciiRamps.Minimal) return "Minimal";
-        return "Custom";
-    }
-
-    private static string ResolveRamp(string preset) => preset switch
-    {
-        "Dense" => AsciiRamps.Dense,
-        "Blocks" => AsciiRamps.Blocks,
-        "Minimal" => AsciiRamps.Minimal,
-        _ => AsciiRamps.Standard
-    };
-
     public void Dispose()
     {
         StudioState.OnChange -= HandleStudioStateChanged;
         StudioState.OnFrameSelected -= HandleFrameSelected;
+        StudioState.OnStateRestored -= HandleStateRestored;
         StudioState.RegisterSaveHandler(null);
         StudioState.RegisterNewProjectHandler(null);
-        _debounceCts?.Cancel();
-        _debounceCts?.Dispose();
     }
 }

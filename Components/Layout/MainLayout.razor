@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject StudioStateService StudioState
+@inject AutosaveService AutosaveService
 @inject NavigationManager Navigation
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -117,8 +118,8 @@
                 </div>
                 <div class="flex items-center gap-4">
                     <span>Zoom <span class="font-mono text-[#eae6df]">@StudioState.ZoomPercent%</span></span>
-                    <span class="@(StudioState.HasUnsavedChanges ? "text-[#e5a030]" : "text-[#96928b]")">
-                        @(StudioState.HasUnsavedChanges ? "Unsaved" : "Ready")
+                    <span class="@(AutosaveService.IsAutosaving || StudioState.HasUnsavedChanges ? "text-[#e5a030]" : "text-[#96928b]")">
+                        @GetStatusLabel()
                     </span>
                 </div>
             </footer>
@@ -140,6 +141,7 @@
     protected override void OnInitialized()
     {
         StudioState.OnChange += HandleStateChanged;
+        AutosaveService.OnStatusChanged += HandleStateChanged;
         Navigation.LocationChanged += HandleLocationChanged;
     }
 
@@ -163,6 +165,23 @@
 
     private void HandleStateChanged() => InvokeAsync(StateHasChanged);
 
+    private string GetStatusLabel()
+    {
+        if (AutosaveService.IsAutosaving)
+        {
+            return "Saving...";
+        }
+        if (StudioState.HasUnsavedChanges)
+        {
+            return "Unsaved";
+        }
+        if (AutosaveService.LastAutosavedAtUtc is { } savedAt)
+        {
+            return $"Autosaved {savedAt.ToLocalTime():HH:mm}";
+        }
+        return "Ready";
+    }
+
     private static string FormatToolName(StudioTool tool) => tool switch
     {
         StudioTool.Pencil => "Pencil",
@@ -176,6 +195,7 @@
     public void Dispose()
     {
         StudioState.OnChange -= HandleStateChanged;
+        AutosaveService.OnStatusChanged -= HandleStateChanged;
         Navigation.LocationChanged -= HandleLocationChanged;
     }
 }
