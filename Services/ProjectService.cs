@@ -15,6 +15,78 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
             .ToListAsync(ct);
     }
 
+    public async Task<CustomPalette> CreatePaletteAsync(
+        string name,
+        IReadOnlyList<string> hexColors,
+        string createdBy,
+        CancellationToken ct = default)
+    {
+        var trimmedName = name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmedName) || trimmedName.Length > 80)
+        {
+            throw new ArgumentException("Palette name must be between 1 and 80 characters.", nameof(name));
+        }
+
+        var normalizedColors = hexColors
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => MediaConversionService.FormatHexColor(MediaConversionService.ParseHexColor(c)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(64)
+            .ToArray();
+
+        if (normalizedColors.Length < 2)
+        {
+            throw new ArgumentException("At least 2 valid hex colors are required.", nameof(hexColors));
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var duplicate = await db.CustomPalettes
+            .AnyAsync(p => p.Name.ToLower() == trimmedName.ToLower(), ct);
+        if (duplicate)
+        {
+            throw new InvalidOperationException($"A palette named \"{trimmedName}\" already exists.");
+        }
+
+        var palette = new CustomPalette
+        {
+            Id = Guid.NewGuid(),
+            Name = trimmedName,
+            CreatedBy = string.IsNullOrWhiteSpace(createdBy) ? "User" : createdBy.Trim(),
+            HexColors = normalizedColors
+        };
+
+        db.CustomPalettes.Add(palette);
+        await db.SaveChangesAsync(ct);
+        return palette;
+    }
+
+    public async Task<bool> DeletePaletteAsync(
+        Guid paletteId,
+        string requesterDisplayName,
+        CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var palette = await db.CustomPalettes.FirstOrDefaultAsync(p => p.Id == paletteId, ct);
+        if (palette is null)
+        {
+            return false;
+        }
+
+        if (string.Equals(palette.CreatedBy, "Pixcii Built-in", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new UnauthorizedAccessException("Built-in palettes cannot be deleted.");
+        }
+
+        if (!string.Equals(palette.CreatedBy, requesterDisplayName?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new UnauthorizedAccessException("Only the palette creator can delete this palette.");
+        }
+
+        db.CustomPalettes.Remove(palette);
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
     public async Task<StudioProject> CreateProjectAsync(
         Guid ownerId,
         string title,

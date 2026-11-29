@@ -219,3 +219,90 @@ window.pixciiAuth = {
         }
     }
 };
+
+window.pixciiShortcuts = (() => {
+    let activeRef = null;
+    let boundHandler = null;
+
+    function isEditableTarget(el) {
+        if (!el) return false;
+        if (el.isContentEditable) return true;
+        const tag = el.tagName;
+        if (tag === "TEXTAREA" || tag === "SELECT") return true;
+        if (tag === "INPUT") {
+            const type = (el.type || "text").toLowerCase();
+            return type !== "range" && type !== "button" && type !== "checkbox" && type !== "color";
+        }
+        return false;
+    }
+
+    function hasOpenModal() {
+        return Boolean(document.querySelector(".mud-dialog-container, [role='dialog']"));
+    }
+
+    return {
+        attach: function (dotNetRef) {
+            this.dispose();
+            activeRef = dotNetRef;
+
+            boundHandler = (e) => {
+                if (!activeRef || hasOpenModal() || isEditableTarget(e.target)) {
+                    return;
+                }
+
+                const key = (e.key || "").toLowerCase();
+                if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+                    if (key === "z") {
+                        e.preventDefault();
+                        void activeRef.invokeMethodAsync("OnKeyboardShortcut", e.shiftKey ? "redo" : "undo");
+                        return;
+                    }
+                    if (key === "y") {
+                        e.preventDefault();
+                        void activeRef.invokeMethodAsync("OnKeyboardShortcut", "redo");
+                        return;
+                    }
+                    return;
+                }
+
+                if (e.ctrlKey || e.metaKey || e.altKey) {
+                    return;
+                }
+
+                if (e.code === "Space") {
+                    const tag = e.target?.tagName;
+                    if (tag === "BUTTON" || tag === "A" || e.target?.getAttribute?.("role") === "button") {
+                        return;
+                    }
+                    e.preventDefault();
+                    void activeRef.invokeMethodAsync("OnKeyboardShortcut", "togglePlay");
+                    return;
+                }
+
+                if (key === "b") {
+                    e.preventDefault();
+                    void activeRef.invokeMethodAsync("OnKeyboardShortcut", "tool:pencil");
+                } else if (key === "e") {
+                    e.preventDefault();
+                    void activeRef.invokeMethodAsync("OnKeyboardShortcut", "tool:eraser");
+                } else if (key === "g") {
+                    e.preventDefault();
+                    void activeRef.invokeMethodAsync("OnKeyboardShortcut", "tool:fill");
+                } else if (key === "i") {
+                    e.preventDefault();
+                    void activeRef.invokeMethodAsync("OnKeyboardShortcut", "tool:eyedropper");
+                }
+            };
+
+            document.addEventListener("keydown", boundHandler);
+        },
+
+        dispose: function () {
+            if (boundHandler) {
+                document.removeEventListener("keydown", boundHandler);
+                boundHandler = null;
+            }
+            activeRef = null;
+        }
+    };
+})();

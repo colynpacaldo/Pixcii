@@ -8,9 +8,9 @@
 
 <section class="px-panel flex min-h-0 flex-1 flex-col overflow-hidden">
     @* Stage Header Toolbar *@
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2d2d2d] px-4 py-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#2d2d2d] px-3 py-2.5 sm:px-4">
         <div class="flex items-center gap-3">
-            <span class="text-sm font-semibold text-[#eae6df]">
+            <span class="text-sm font-semibold text-[#f2efe9]">
                 @(StudioState.CurrentProjectMode == ProjectMode.Ascii ? "ASCII stage" : "Pixel art stage")
             </span>
 
@@ -20,67 +20,87 @@
             }
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
             @if (HasActiveCanvas && !StudioState.QuickPaintEnabled && !string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl))
             {
                 <div class="px-well flex h-8 items-center gap-0.5 p-0.5 text-xs">
                     @foreach (var mode in _compareModes)
                     {
                         var active = _viewMode == mode.Mode;
-                        <button type="button"
-                                @onclick="() => _viewMode = mode.Mode"
-                                class="@(active ? "bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]") px-control h-7 rounded-[4px] px-2 text-[11px] font-medium transition-colors duration-150 cursor-pointer">
-                            @mode.Label
-                        </button>
+                        <MudTooltip Text="@GetCompareModeTooltip(mode.Mode)">
+                            <button type="button"
+                                    @onclick="() => _viewMode = mode.Mode"
+                                    class="@(active ? "bg-[#262626] text-[#f2efe9]" : "text-[#bdb8af] hover:text-[#f2efe9]") px-control h-7 rounded-[4px] px-2 text-xs font-medium transition-colors duration-150 cursor-pointer">
+                                @mode.Label
+                            </button>
+                        </MudTooltip>
                     }
                 </div>
 
                 <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
             }
 
-            <MudSwitch T="bool"
-                       Value="StudioState.QuickPaintEnabled"
-                       ValueChanged="OnQuickPaintToggled"
-                       Color="Color.Primary"
-                       Label="Edit canvas"
-                       Size="Size.Small" />
+            <MudTooltip Text="Show painting tools and edit individual cells">
+                <MudSwitch T="bool"
+                           Value="StudioState.QuickPaintEnabled"
+                           ValueChanged="OnQuickPaintToggled"
+                           Color="Color.Primary"
+                           Label="Edit canvas"
+                           Size="Size.Small" />
+            </MudTooltip>
 
             <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
 
             @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
             {
-                <div class="px-well flex h-8 items-center gap-1 px-2 text-xs">
-                    <span class="text-[#96928b]">Font</span>
-                    <button type="button" @onclick="() => AdjustAsciiFont(-1)" class="px-control px-1.5 text-[#eae6df] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
-                    <span class="w-9 text-center font-mono text-[11px] text-[#eae6df]">@(_asciiFontSizePx)px</span>
-                    <button type="button" @onclick="() => AdjustAsciiFont(1)" class="px-control px-1.5 text-[#eae6df] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
+                <div class="px-well hidden h-8 items-center gap-1 px-2 text-xs sm:flex">
+                    <span class="text-[#bdb8af]">Font</span>
+                    <MudTooltip Text="Decrease ASCII character size">
+                        <button type="button" @onclick="() => AdjustAsciiFont(-1)" class="px-control px-1.5 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
+                    </MudTooltip>
+                    <span class="w-9 text-center font-mono text-xs text-[#f2efe9]">@(_asciiFontSizePx)px</span>
+                    <MudTooltip Text="Increase ASCII character size">
+                        <button type="button" @onclick="() => AdjustAsciiFont(1)" class="px-control px-1.5 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
+                    </MudTooltip>
                 </div>
 
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Default"
-                           Size="Size.Small"
-                           StartIcon="@Icons.Material.Outlined.ContentCopy"
-                           Disabled="@(StudioState.CurrentAscii is null)"
-                           OnClick="CopyAsciiPlainTextAsync">
-                    Copy text
-                </MudButton>
+                <div class="hidden sm:block">
+                    <MudTooltip Text="Copy plain text ASCII to clipboard">
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Default"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Outlined.ContentCopy"
+                                   Disabled="@(StudioState.CurrentAscii is null)"
+                                   OnClick="CopyAsciiPlainTextAsync">
+                            Copy text
+                        </MudButton>
+                    </MudTooltip>
+                </div>
             }
             else
             {
-                <MudSwitch T="bool"
-                           Value="StudioState.ShowGrid"
-                           ValueChanged="OnGridToggled"
-                           Color="Color.Primary"
-                           Label="Grid"
-                           Size="Size.Small" />
+                <MudTooltip Text="Toggle pixel cell grid overlay">
+                    <MudSwitch T="bool"
+                               Value="StudioState.ShowGrid"
+                               ValueChanged="OnGridToggled"
+                               Color="Color.Primary"
+                               Label="Grid"
+                               Size="Size.Small" />
+                </MudTooltip>
             }
 
             <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
 
             <div class="px-well flex h-8 items-center gap-1 px-2 text-xs">
-                <button type="button" title="Zoom out" @onclick="() => AdjustZoom(-15)" class="px-control px-1.5 text-[#eae6df] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
-                <button type="button" title="Reset zoom to 100%" @onclick="ResetZoom" class="px-control w-11 text-center font-mono text-[11px] text-[#eae6df] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">@(StudioState.ZoomPercent)%</button>
-                <button type="button" title="Zoom in" @onclick="() => AdjustZoom(15)" class="px-control px-1.5 text-[#eae6df] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
+                <MudTooltip Text="Zoom out">
+                    <button type="button" @onclick="() => AdjustZoom(-15)" class="px-control px-1.5 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
+                </MudTooltip>
+                <MudTooltip Text="Reset zoom to 100%">
+                    <button type="button" @onclick="ResetZoom" class="px-control w-11 text-center font-mono text-xs text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">@(StudioState.ZoomPercent)%</button>
+                </MudTooltip>
+                <MudTooltip Text="Zoom in">
+                    <button type="button" @onclick="() => AdjustZoom(15)" class="px-control px-1.5 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
+                </MudTooltip>
             </div>
         </div>
     </div>
@@ -88,17 +108,19 @@
     @* Canvas Edit Sub-Toolbar (Touch-up controls when Edit canvas is on) *@
     @if (StudioState.QuickPaintEnabled)
     {
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2d2d2d] bg-[#212121] px-4 py-2">
+        <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#2d2d2d] bg-[#212121] px-3 py-2 sm:px-4">
             <div class="flex flex-wrap items-center gap-2 text-xs">
                 @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
                 {
-                    <label class="text-[#96928b]">Glyph</label>
-                    <input type="text"
-                           maxlength="1"
-                           value="@StudioState.ActiveAsciiGlyph"
-                           onfocus="this.select()"
-                           @oninput="OnPaintGlyphInput"
-                           class="px-control h-8 w-8 rounded-[4px] border border-[#3e3e3e] bg-[#181818] text-center font-mono text-xs text-[#eae6df] focus:outline-none" />
+                    <label class="text-[#bdb8af]">Glyph</label>
+                    <MudTooltip Text="Type any character to stamp with Brush">
+                        <input type="text"
+                               maxlength="1"
+                               value="@StudioState.ActiveAsciiGlyph"
+                               onfocus="this.select()"
+                               @oninput="OnPaintGlyphInput"
+                               class="px-control h-8 w-8 rounded-[4px] border border-[#3e3e3e] bg-[#181818] text-center font-mono text-[13px] text-[#f2efe9] focus:outline-none" />
+                    </MudTooltip>
 
                     <div class="hidden items-center gap-1 xl:flex">
                         @foreach (var g in _quickAsciiGlyphs)
@@ -106,7 +128,7 @@
                             var selected = StudioState.ActiveAsciiGlyph == g;
                             <button type="button"
                                     @onclick="() => SelectQuickGlyph(g)"
-                                    class="@(selected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#262626] text-[#eae6df] hover:bg-[#2e2e2e]") px-control h-8 w-7 rounded-[4px] border font-mono text-xs transition-colors duration-150 cursor-pointer">
+                                    class="@(selected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#262626] text-[#f2efe9] hover:bg-[#2e2e2e]") px-control h-8 w-7 rounded-[4px] border font-mono text-[13px] transition-colors duration-150 cursor-pointer">
                                 @(g == ' ' ? "␣" : g.ToString())
                             </button>
                         }
@@ -114,51 +136,57 @@
                 }
                 else
                 {
-                    <span class="text-[11px] text-[#96928b]">Pick ink color or tool from the left rail</span>
+                    <span class="text-xs text-[#bdb8af]">Pick ink color or tool (B / E / G / I)</span>
                 }
             </div>
 
-            <div class="flex items-center gap-2">
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Default"
-                           Size="Size.Small"
-                           StartIcon="@Icons.Material.Outlined.Undo"
-                           Disabled="@(!UndoService.CanUndo)"
-                           OnClick="UndoLastAction">
-                    Undo
-                </MudButton>
+            <div class="flex flex-wrap items-center gap-2">
+                <MudTooltip Text="Undo last edit or frame action (Ctrl+Z)">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Default"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Outlined.Undo"
+                               Disabled="@(!UndoService.CanUndo)"
+                               OnClick="UndoLastAction">
+                        Undo
+                    </MudButton>
+                </MudTooltip>
 
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Default"
-                           Size="Size.Small"
-                           StartIcon="@Icons.Material.Outlined.Redo"
-                           Disabled="@(!UndoService.CanRedo)"
-                           OnClick="RedoLastAction">
-                    Redo
-                </MudButton>
+                <MudTooltip Text="Redo last undone action (Ctrl+Y)">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Default"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Outlined.Redo"
+                               Disabled="@(!UndoService.CanRedo)"
+                               OnClick="RedoLastAction">
+                        Redo
+                    </MudButton>
+                </MudTooltip>
 
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Error"
-                           Size="Size.Small"
-                           StartIcon="@Icons.Material.Outlined.DeleteSweep"
-                           Disabled="@(!HasActiveCanvas)"
-                           OnClick="ClearCanvasWithConfirmAsync">
-                    Clear canvas
-                </MudButton>
+                <MudTooltip Text="Clear all cells on the active canvas">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Error"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Outlined.DeleteSweep"
+                               Disabled="@(!HasActiveCanvas)"
+                               OnClick="ClearCanvasWithConfirmAsync">
+                        Clear canvas
+                    </MudButton>
+                </MudTooltip>
             </div>
         </div>
     }
 
     @* Viewport: Empty State, Compare Views, or HTML5 <canvas> *@
-    <div class="pixcii-checkerboard flex flex-1 overflow-auto p-6">
+    <div class="pixcii-checkerboard flex min-h-[260px] flex-1 overflow-auto p-3 sm:p-4 lg:p-6">
         @if (HasActiveCanvas)
         {
             var isAscii = StudioState.CurrentProjectMode == ProjectMode.Ascii;
             var isLightAscii = isAscii && (StudioState.CurrentAscii?.LightBackground ?? Conversion.LightBackground);
             var wrapperClass = isLightAscii
-                ? "bg-[#F5F2EB] p-4"
+                ? "bg-[#F5F2EB] p-3 sm:p-4"
                 : isAscii
-                    ? "bg-[#141414] p-4"
+                    ? "bg-[#141414] p-3 sm:p-4"
                     : "pixcii-checkerboard";
 
             var effectiveView = StudioState.QuickPaintEnabled || string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl)
@@ -167,18 +195,18 @@
 
             @if (effectiveView == StageViewMode.SideBySide)
             {
-                <div class="m-auto flex flex-wrap items-center justify-center gap-6">
+                <div class="m-auto flex flex-wrap items-center justify-center gap-4 lg:gap-6">
                     <div class="flex flex-col items-center gap-1.5">
-                        <span class="font-mono text-[11px] text-[#96928b]">Original</span>
+                        <span class="font-mono text-xs text-[#bdb8af]">Original</span>
                         <div class="overflow-hidden rounded-[6px] border border-[#3e3e3e] bg-[#141414] p-2">
                             <img src="@Conversion.SourcePreviewDataUrl"
                                  alt="Original source image"
-                                 class="max-h-[420px] max-w-[420px] object-contain" />
+                                 class="max-h-[240px] max-w-full object-contain lg:max-h-[420px] lg:max-w-[420px]" />
                         </div>
                     </div>
 
                     <div class="flex flex-col items-center gap-1.5">
-                        <span class="font-mono text-[11px] text-[#96928b]">@(isAscii ? "ASCII result" : "Pixel result")</span>
+                        <span class="font-mono text-xs text-[#bdb8af]">@(isAscii ? "ASCII result" : "Pixel result")</span>
                         <div class="@wrapperClass relative shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e]">
                             <canvas @ref="_canvasRef" class="block touch-none select-none"></canvas>
                         </div>
@@ -197,15 +225,15 @@
 
                     <div class="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-[#e5a030]"
                          style="@($"left: {_compareSplitPercent}%;")">
-                        <div class="absolute top-1/2 left-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#14110b] bg-[#e5a030] font-mono text-[11px] font-bold text-[#14110b]">
+                        <div class="absolute top-1/2 left-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#14110b] bg-[#e5a030] font-mono text-xs font-bold text-[#14110b]">
                             &#8596;
                         </div>
                     </div>
 
-                    <span class="pointer-events-none absolute top-2 left-2 z-10 rounded-[2px] bg-[#141414]/85 px-1.5 py-0.5 font-mono text-[10px] text-[#eae6df]">
+                    <span class="pointer-events-none absolute top-2 left-2 z-10 rounded-[2px] bg-[#141414]/90 px-2 py-0.5 font-mono text-xs text-[#f2efe9]">
                         Original
                     </span>
-                    <span class="pointer-events-none absolute top-2 right-2 z-10 rounded-[2px] bg-[#141414]/85 px-1.5 py-0.5 font-mono text-[10px] text-[#e5a030]">
+                    <span class="pointer-events-none absolute top-2 right-2 z-10 rounded-[2px] bg-[#141414]/90 px-2 py-0.5 font-mono text-xs text-[#e5a030]">
                         Result
                     </span>
 
@@ -228,15 +256,15 @@
         else
         {
             <div @ref="_emptyDropZoneRef"
-                 class="px-well m-auto flex max-w-md flex-col items-center gap-4 border-2 border-dashed border-[#3e3e3e] bg-[#181818]/90 px-10 py-10 text-center transition-colors duration-150">
+                 class="px-well m-auto flex max-w-md flex-col items-center gap-4 border-2 border-dashed border-[#3e3e3e] bg-[#181818]/90 px-6 py-8 text-center transition-colors duration-150 sm:px-10 sm:py-10">
                 <div class="flex h-12 w-12 items-center justify-center rounded-[8px] border border-[#3e3e3e] bg-[#222222] text-[#e5a030]">
                     <MudIcon Icon="@Icons.Material.Outlined.AddPhotoAlternate" Size="Size.Medium" />
                 </div>
 
                 <div class="flex flex-col gap-1.5">
-                    <div class="text-sm font-semibold text-[#eae6df]">Drop an image here to convert</div>
-                    <p class="m-0 text-xs text-[#96928b]">
-                        Supports PNG, JPG, or WebP up to 5 MB. Paste with Ctrl+V or enter a URL in the Source tab.
+                    <div class="text-base font-semibold text-[#f2efe9]">Drop an image here to convert</div>
+                    <p class="m-0 text-[13px] text-[#bdb8af]">
+                        Supports PNG, JPG, or WebP up to 5 MB. Paste with Ctrl+V or enter a URL in Source.
                     </p>
                 </div>
 
@@ -279,6 +307,14 @@
         (StageViewMode.Slider, "Compare"),
         (StageViewMode.Result, "Result")
     ];
+
+    private static string GetCompareModeTooltip(StageViewMode mode) => mode switch
+    {
+        StageViewMode.SideBySide => "View original image beside the converted output",
+        StageViewMode.Slider => "Drag split slider to compare original and result",
+        StageViewMode.Result => "Show converted result only",
+        _ => string.Empty
+    };
 
     private ElementReference _canvasRef;
     private ElementReference _emptyDropZoneRef;

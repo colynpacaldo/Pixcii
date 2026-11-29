@@ -14,10 +14,10 @@
     @* ===================================================================== *@
     @* GALLERY HEADER                                                        *@
     @* ===================================================================== *@
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#2d2d2d] bg-[#1b1b1b] px-6 py-4">
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#2d2d2d] bg-[#1b1b1b] px-4 py-4 sm:px-6">
         <div class="min-w-0">
-            <h1 class="m-0 text-sm font-semibold text-[#eae6df]">Gallery</h1>
-            <p class="mt-0.5 text-xs text-[#96928b]">
+            <h1 class="m-0 text-base font-semibold text-[#f2efe9]">Gallery</h1>
+            <p class="mt-0.5 text-[13px] text-[#bdb8af]">
                 Browse public ASCII and pixel art, open in the workspace, or remix your own copy.
             </p>
         </div>
@@ -25,7 +25,7 @@
         <div class="flex flex-wrap items-center gap-3">
             @if (_currentUser is not null)
             {
-                <div class="px-well flex h-8 items-center gap-2 px-2.5 text-xs text-[#eae6df]">
+                <div class="px-well flex h-8 items-center gap-2 px-2.5 text-[13px] text-[#f2efe9]">
                     <MudIcon Icon="@Icons.Material.Outlined.Person" Size="Size.Small" Class="text-[#e5a030]" />
                     <span>@_currentUser.DisplayName</span>
                 </div>
@@ -43,13 +43,15 @@
 
             <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
 
-            <MudButton Variant="Variant.Outlined"
-                       Color="Color.Default"
-                       Size="Size.Small"
-                       StartIcon="@Icons.Material.Outlined.Refresh"
-                       OnClick="LoadGalleryAsync">
-                Refresh
-            </MudButton>
+            <MudTooltip Text="Reload gallery projects">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Default"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.Refresh"
+                           OnClick="LoadGalleryAsync">
+                    Refresh
+                </MudButton>
+            </MudTooltip>
 
             <MudButton Variant="Variant.Filled"
                        Color="Color.Primary"
@@ -62,7 +64,7 @@
     </div>
 
     @* Filter Chips *@
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2d2d2d] bg-[#1b1b1b] px-6 py-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2d2d2d] bg-[#1b1b1b] px-4 py-2.5 sm:px-6">
         <MudChipSet T="string"
                     SelectedValue="_selectedFilter"
                     SelectedValueChanged="OnFilterChanged"
@@ -89,7 +91,7 @@
             }
         </MudChipSet>
 
-        <span class="font-mono text-[11px] text-[#96928b]">
+        <span class="font-mono text-xs text-[#bdb8af]">
             @_projects.Count @(_projects.Count == 1 ? "project" : "projects")
         </span>
     </div>
@@ -97,7 +99,7 @@
     @* ===================================================================== *@
     @* RESPONSIVE CARD GRID                                                  *@
     @* ===================================================================== *@
-    <div class="pixcii-workspace min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-6">
+    <div class="pixcii-workspace min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
         @if (_isLoading)
         {
             <div class="flex h-64 items-center justify-center">
@@ -107,10 +109,10 @@
         else if (_projects.Count == 0)
         {
             <div class="px-panel mx-auto mt-12 flex max-w-md flex-col items-center gap-3 p-6 text-center">
-                <div class="text-sm font-semibold text-[#eae6df]">
+                <div class="text-sm font-semibold text-[#f2efe9]">
                     @(_selectedFilter == "Mine" ? "No saved projects yet" : "No public projects yet")
                 </div>
-                <p class="text-xs text-[#96928b]">
+                <p class="text-[13px] text-[#bdb8af]">
                     @(_selectedFilter == "Mine"
                         ? "Save a project in Convert or Editor to see your private and public work here."
                         : "Save an animation and opt in to Publish to public Gallery to share it here.")
@@ -153,7 +155,7 @@
                             else
                             {
                                 <div class="flex h-full w-full items-center justify-center overflow-hidden rounded-[6px] border border-[#2d2d2d] bg-[#141414] p-3">
-                                    <pre class="m-0 text-center font-mono text-[11px] leading-tight text-[#96928b] whitespace-pre select-none">@BuildFallbackAsciiBanner(project)</pre>
+                                    <pre class="m-0 text-center font-mono text-xs leading-tight text-[#bdb8af] whitespace-pre select-none">@BuildFallbackAsciiBanner(project)</pre>
                                 </div>
                             }
                         </div>
@@ -162,46 +164,50 @@
                         <div class="flex flex-1 flex-col justify-between gap-3.5 p-4">
                             <div class="min-w-0">
                                 <div class="flex items-start justify-between gap-2">
-                                    <div class="truncate text-sm font-medium text-[#eae6df]" title="@project.Title">
+                                    <div class="truncate text-sm font-medium text-[#f2efe9]" title="@project.Title">
                                         @project.Title
                                     </div>
                                     <div class="flex shrink-0 items-center gap-1">
                                         @if (_currentUser is not null && project.OwnerId == _currentUser.Id)
                                         {
-                                            <span class="px-tag border border-[#3e3e3e] bg-[#181818] px-1.5 py-0.5 text-[10px] @(project.IsPublic ? "text-[#e5a030]" : "text-[#96928b]")">
+                                            <span class="px-tag border border-[#3e3e3e] bg-[#181818] px-1.5 py-0.5 text-xs @(project.IsPublic ? "text-[#e5a030]" : "text-[#bdb8af]")">
                                                 @(project.IsPublic ? "Public" : "Private")
                                             </span>
                                         }
-                                        <span class="px-tag border border-[#3e3e3e] bg-[#262626] px-1.5 py-0.5 text-[11px] text-[#96928b]">
+                                        <span class="px-tag border border-[#3e3e3e] bg-[#262626] px-1.5 py-0.5 text-xs text-[#bdb8af]">
                                             @(project.Mode == ProjectMode.Ascii ? "ASCII" : "Pixel")
                                         </span>
                                     </div>
                                 </div>
 
-                                <div class="mt-1.5 flex items-center justify-between gap-2 text-xs text-[#96928b]">
+                                <div class="mt-1.5 flex items-center justify-between gap-2 text-xs text-[#bdb8af]">
                                     <span class="truncate" title="@GetAttributionLabel(project)">
                                         @GetAttributionLabel(project)
                                     </span>
-                                    <span class="shrink-0 font-mono text-[11px]">@orderedFrames.Count f &middot; @project.Fps FPS</span>
+                                    <span class="shrink-0 font-mono text-xs">@orderedFrames.Count f &middot; @project.Fps FPS</span>
                                 </div>
                             </div>
 
                             @* Card Actions: Open + Remix (+ Owner Delete) *@
                             <div class="flex items-center gap-2">
-                                <button type="button"
-                                        @onclick="() => OpenInStudio(project.Id)"
-                                        class="px-btn flex flex-1 items-center justify-center gap-1.5 border border-[#3e3e3e] bg-[#262626] px-3 text-xs font-medium text-[#eae6df] hover:border-[#505050] hover:bg-[#2e2e2e] cursor-pointer">
-                                    <MudIcon Icon="@Icons.Material.Outlined.OpenInNew" Size="Size.Small" />
-                                    <span>Open</span>
-                                </button>
+                                <MudTooltip Text="Open artwork in workspace">
+                                    <button type="button"
+                                            @onclick="() => OpenInStudio(project.Id)"
+                                            class="px-btn flex flex-1 items-center justify-center gap-1.5 border border-[#3e3e3e] bg-[#262626] px-3 text-[13px] font-medium text-[#f2efe9] hover:border-[#505050] hover:bg-[#2e2e2e] cursor-pointer">
+                                        <MudIcon Icon="@Icons.Material.Outlined.OpenInNew" Size="Size.Small" />
+                                        <span>Open</span>
+                                    </button>
+                                </MudTooltip>
 
-                                <button type="button"
-                                        disabled="@(_forkingProjectId == project.Id)"
-                                        @onclick="() => RemixInStudioAsync(project.Id)"
-                                        class="px-btn flex flex-1 items-center justify-center gap-1.5 border border-[#3e3e3e] bg-[#262626] px-3 text-xs font-medium text-[#eae6df] hover:border-[#e5a030] hover:bg-[#e5a030] hover:text-[#14110b] cursor-pointer">
-                                    <MudIcon Icon="@Icons.Material.Outlined.ForkRight" Size="Size.Small" />
-                                    <span>@(_forkingProjectId == project.Id ? "Forking..." : "Remix")</span>
-                                </button>
+                                <MudTooltip Text="Fork an editable copy to your account">
+                                    <button type="button"
+                                            disabled="@(_forkingProjectId == project.Id)"
+                                            @onclick="() => RemixInStudioAsync(project.Id)"
+                                            class="px-btn flex flex-1 items-center justify-center gap-1.5 border border-[#3e3e3e] bg-[#262626] px-3 text-[13px] font-medium text-[#f2efe9] hover:border-[#e5a030] hover:bg-[#e5a030] hover:text-[#14110b] cursor-pointer">
+                                        <MudIcon Icon="@Icons.Material.Outlined.ForkRight" Size="Size.Small" />
+                                        <span>@(_forkingProjectId == project.Id ? "Forking..." : "Remix")</span>
+                                    </button>
+                                </MudTooltip>
 
                                 @if (_currentUser is not null && project.OwnerId == _currentUser.Id)
                                 {
@@ -210,7 +216,7 @@
                                                 aria-label="@($"Delete {project.Title}")"
                                                 disabled="@(_deletingProjectId == project.Id)"
                                                 @onclick="() => DeleteOwnedProjectWithConfirmAsync(project)"
-                                                class="px-btn flex h-8 w-8 shrink-0 items-center justify-center border border-[#3e3e3e] bg-[#262626] text-[#96928b] hover:border-[#c95a52]/70 hover:bg-[#c95a52]/15 hover:text-[#e07a72] cursor-pointer">
+                                                class="px-btn flex h-8 w-8 shrink-0 items-center justify-center border border-[#3e3e3e] bg-[#262626] text-[#bdb8af] hover:border-[#c95a52]/70 hover:bg-[#c95a52]/15 hover:text-[#e07a72] cursor-pointer">
                                             <MudIcon Icon="@Icons.Material.Outlined.DeleteOutline" Size="Size.Small" />
                                         </button>
                                     </MudTooltip>

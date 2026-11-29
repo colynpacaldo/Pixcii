@@ -14,9 +14,9 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<MudLayout Class="h-screen w-screen overflow-hidden bg-[#111111]">
+<MudLayout Class="min-h-screen w-full overflow-x-hidden bg-[#111111] lg:h-screen lg:overflow-hidden">
     @* Top Toolbar *@
-    <MudAppBar Elevation="0" Dense="true" Class="px-4">
+    <MudAppBar Elevation="0" Dense="true" Class="px-2 sm:px-4">
         @if (!IsGalleryRoute && StudioState.QuickPaintEnabled)
         {
             <MudTooltip Text="@(StudioState.ToolRailExpanded ? "Collapse tool labels" : "Expand tool labels")">
@@ -29,63 +29,69 @@
             </MudTooltip>
         }
 
-        <div class="@(IsGalleryRoute || !StudioState.QuickPaintEnabled ? "flex items-center gap-2.5" : "ml-2 flex items-center gap-2.5")">
-            <div class="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#3e3e3e] bg-[#262626] font-mono text-xs font-semibold text-[#e5a030]">
+        <div class="@(IsGalleryRoute || !StudioState.QuickPaintEnabled ? "flex items-center gap-2" : "ml-1.5 flex items-center gap-2")">
+            <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[#3e3e3e] bg-[#262626] font-mono text-xs font-semibold text-[#e5a030]">
                 P#
             </div>
-            <span class="text-sm font-semibold tracking-tight text-[#eae6df]">Pixcii</span>
+            <span class="hidden text-sm font-semibold tracking-tight text-[#f2efe9] sm:inline">Pixcii</span>
         </div>
 
         @if (!IsGalleryRoute)
         {
-            <div class="mx-4 hidden h-4 w-px bg-[#2d2d2d] md:block"></div>
+            <div class="mx-3 hidden h-4 w-px bg-[#2d2d2d] md:block"></div>
             <div class="hidden items-center gap-2.5 rounded-[6px] border border-[#2d2d2d] bg-[#212121] px-3 py-1 md:flex">
-                <span class="max-w-[180px] truncate text-xs text-[#eae6df]">@StudioState.ProjectName</span>
+                <span class="max-w-[180px] truncate text-xs text-[#f2efe9]">@StudioState.ProjectName</span>
                 @if (StudioState.HasUnsavedChanges)
                 {
                     <span class="h-1.5 w-1.5 rounded-full bg-[#e5a030]" title="Unsaved changes"></span>
                 }
-                <span class="text-[#5a5752]">|</span>
-                <span class="font-mono text-[11px] text-[#96928b]">@StudioState.Fps FPS</span>
+                <span class="text-[#8a857d]">|</span>
+                <span class="font-mono text-xs text-[#bdb8af]">@StudioState.Fps FPS</span>
             </div>
         }
 
         <MudSpacer />
 
         @* Navigation: Convert vs Editor vs Gallery *@
-        <div class="flex items-center gap-1.5">
-            <MudButton Variant="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Convert ? Variant.Outlined : Variant.Text)"
-                       Color="Color.Inherit"
-                       Size="Size.Small"
-                       StartIcon="@Icons.Material.Outlined.AutoFixHigh"
-                       Class="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Convert ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]")"
-                       OnClick="() => SwitchWorkspaceMode(WorkspaceMode.Convert)">
-                Convert
-            </MudButton>
-            <MudButton Variant="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Editor ? Variant.Outlined : Variant.Text)"
-                       Color="Color.Inherit"
-                       Size="Size.Small"
-                       StartIcon="@Icons.Material.Outlined.Edit"
-                       Class="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Editor ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]")"
-                       OnClick="() => SwitchWorkspaceMode(WorkspaceMode.Editor)">
-                Editor
-            </MudButton>
-            <MudButton Variant="@(IsGalleryRoute ? Variant.Outlined : Variant.Text)"
-                       Color="Color.Inherit"
-                       Size="Size.Small"
-                       StartIcon="@Icons.Material.Outlined.GridView"
-                       Class="@(IsGalleryRoute ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]")"
-                       Href="/gallery">
-                Gallery
-            </MudButton>
+        <div class="flex items-center gap-1 sm:gap-1.5">
+            <MudTooltip Text="Image converter workspace">
+                <MudButton Variant="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Convert ? Variant.Outlined : Variant.Text)"
+                           Color="Color.Inherit"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.AutoFixHigh"
+                           Class="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Convert ? "border-[#3e3e3e] bg-[#262626] text-[#f2efe9]" : "text-[#bdb8af] hover:text-[#f2efe9]")"
+                           OnClick="() => SwitchWorkspaceMode(WorkspaceMode.Convert)">
+                    Convert
+                </MudButton>
+            </MudTooltip>
+            <MudTooltip Text="Touch-up brush and frame animation editor">
+                <MudButton Variant="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Editor ? Variant.Outlined : Variant.Text)"
+                           Color="Color.Inherit"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.Edit"
+                           Class="@(!IsGalleryRoute && StudioState.ActiveWorkspaceMode == WorkspaceMode.Editor ? "border-[#3e3e3e] bg-[#262626] text-[#f2efe9]" : "text-[#bdb8af] hover:text-[#f2efe9]")"
+                           OnClick="() => SwitchWorkspaceMode(WorkspaceMode.Editor)">
+                    Editor
+                </MudButton>
+            </MudTooltip>
+            <MudTooltip Text="Browse and remix community projects">
+                <MudButton Variant="@(IsGalleryRoute ? Variant.Outlined : Variant.Text)"
+                           Color="Color.Inherit"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.GridView"
+                           Class="@(IsGalleryRoute ? "border-[#3e3e3e] bg-[#262626] text-[#f2efe9]" : "text-[#bdb8af] hover:text-[#f2efe9]")"
+                           Href="/gallery">
+                    Gallery
+                </MudButton>
+            </MudTooltip>
         </div>
 
         @* Primary & Secondary Actions *@
         @if (!IsGalleryRoute)
         {
-            <div class="mx-3 h-4 w-px bg-[#2d2d2d]"></div>
-            <div class="flex items-center gap-2">
-                <MudTooltip Text="New project">
+            <div class="mx-2.5 hidden h-4 w-px bg-[#2d2d2d] md:block"></div>
+            <div class="hidden items-center gap-2 md:flex">
+                <MudTooltip Text="Start a blank or fresh sample project">
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Default"
                                Size="Size.Small"
@@ -95,13 +101,15 @@
                     </MudButton>
                 </MudTooltip>
 
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Default"
-                           Size="Size.Small"
-                           StartIcon="@Icons.Material.Outlined.Save"
-                           OnClick="HandleSaveAsync">
-                    Save
-                </MudButton>
+                <MudTooltip Text="Save project to your workspace">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Default"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Outlined.Save"
+                               OnClick="HandleSaveAsync">
+                        Save
+                    </MudButton>
+                </MudTooltip>
 
                 @if (IsLoadedProjectOwnedByCurrentUser)
                 {
@@ -117,15 +125,17 @@
                 }
 
                 <div class="flex items-center">
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Size="Size.Small"
-                               StartIcon="@Icons.Material.Outlined.Download"
-                               Disabled="@(!HasExportableContent)"
-                               Style="border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important;"
-                               OnClick="QuickExportPngAsync">
-                        Export PNG
-                    </MudButton>
+                    <MudTooltip Text="Download artwork as PNG">
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Outlined.Download"
+                                   Disabled="@(!HasExportableContent)"
+                                   Style="border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important;"
+                                   OnClick="QuickExportPngAsync">
+                            Export PNG
+                        </MudButton>
+                    </MudTooltip>
 
                     <MudMenu AnchorOrigin="Origin.BottomRight"
                              TransformOrigin="Origin.TopRight"
@@ -169,7 +179,7 @@
             </div>
         }
 
-        <div class="mx-3 h-4 w-px bg-[#2d2d2d]"></div>
+        <div class="mx-2 hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
 
         @if (_currentUser is not null)
         {
@@ -180,7 +190,7 @@
                                Size="Size.Small"
                                StartIcon="@Icons.Material.Outlined.Person"
                                EndIcon="@Icons.Material.Filled.ArrowDropDown">
-                        @_currentUser.DisplayName
+                        <span class="max-w-[76px] truncate sm:max-w-none">@_currentUser.DisplayName</span>
                     </MudButton>
                 </ActivatorContent>
                 <ChildContent>
@@ -196,36 +206,38 @@
         }
         else
         {
-            <MudButton Variant="Variant.Outlined"
-                       Color="Color.Default"
-                       Size="Size.Small"
-                       StartIcon="@Icons.Material.Outlined.Login"
-                       OnClick="OpenAuthDialogAsync">
-                Sign in
-            </MudButton>
+            <MudTooltip Text="Sign in or register to save projects">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Default"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.Login"
+                           OnClick="OpenAuthDialogAsync">
+                    Sign in
+                </MudButton>
+            </MudTooltip>
         }
     </MudAppBar>
 
     @* Workspace Area *@
-    <MudMainContent Class="flex h-screen min-w-0 flex-col overflow-hidden bg-[#111111]">
-        <div class="pixcii-workspace flex min-w-0 flex-1 overflow-hidden">
+    <MudMainContent Class="flex min-h-screen min-w-0 flex-col overflow-x-hidden bg-[#111111] lg:h-screen lg:overflow-hidden">
+        <div class="pixcii-workspace flex min-w-0 flex-1 overflow-y-auto lg:overflow-hidden">
             @Body
         </div>
 
         @if (!IsGalleryRoute)
         {
             var sizeUnit = StudioState.CurrentProjectMode == ProjectMode.Ascii ? "chars" : "px";
-            <footer class="flex h-7 shrink-0 items-center justify-between border-t border-[#2d2d2d] bg-[#1b1b1b] px-4 text-[11px] text-[#96928b]">
+            <footer class="hidden h-7 shrink-0 items-center justify-between border-t border-[#2d2d2d] bg-[#1b1b1b] px-4 text-xs text-[#bdb8af] sm:flex">
                 <div class="flex items-center gap-4">
-                    <span>Canvas <span class="font-mono text-[#eae6df]">@StudioState.CanvasWidth&times;@StudioState.CanvasHeight @sizeUnit</span></span>
+                    <span>Canvas <span class="font-mono text-[#f2efe9]">@StudioState.CanvasWidth&times;@StudioState.CanvasHeight @sizeUnit</span></span>
                     @if (StudioState.QuickPaintEnabled)
                     {
-                        <span class="hidden sm:inline">Tool <span class="font-mono text-[#eae6df]">@FormatToolName(StudioState.ActiveTool)</span></span>
+                        <span>Tool <span class="font-mono text-[#f2efe9]">@FormatToolName(StudioState.ActiveTool)</span></span>
                     }
-                    <span class="hidden md:inline">Frames <span class="font-mono text-[#eae6df]">@StudioState.Frames.Count</span></span>
+                    <span class="hidden md:inline">Frames <span class="font-mono text-[#f2efe9]">@StudioState.Frames.Count</span></span>
                 </div>
                 <div class="flex items-center gap-4">
-                    <span class="@(AutosaveService.IsAutosaving || StudioState.HasUnsavedChanges ? "text-[#e5a030]" : "text-[#96928b]")">
+                    <span class="@(AutosaveService.IsAutosaving || StudioState.HasUnsavedChanges ? "text-[#e5a030]" : "text-[#bdb8af]")">
                         @GetStatusLabel()
                     </span>
                 </div>

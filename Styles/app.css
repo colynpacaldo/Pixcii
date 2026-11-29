@@ -13,9 +13,9 @@
   --px-surface-hover: #2E2E2E;
   --px-border: #2D2D2D;
   --px-border-strong: #3E3E3E;
-  --px-text: #EAE6DF;
-  --px-text-muted: #96928B;
-  --px-text-disabled: #5A5752;
+  --px-text: #F2EFE9;
+  --px-text-muted: #BDB8AF;
+  --px-text-disabled: #8A857D;
   --px-accent: #E5A030;
   --px-accent-hover: #F0B24A;
   --px-accent-contrast: #14110B;
@@ -157,7 +157,7 @@
 
 .mud-input-control .mud-input-slot {
   min-height: 32px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .mud-toggle-group {
@@ -169,7 +169,7 @@
 .mud-toggle-item {
   height: 30px !important;
   min-height: 30px !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
   text-transform: none !important;
   letter-spacing: 0 !important;
   transition: background-color 150ms ease, color 150ms ease;
@@ -178,6 +178,6 @@
 .mud-chip {
   height: 32px !important;
   border-radius: 4px !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }

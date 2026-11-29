@@ -8,6 +8,7 @@ public sealed class StudioStateService(UndoService undoService)
     public event Action? OnChange;
     public event Action<int>? OnFrameSelected;
     public event Action? OnStateRestored;
+    public event Action? OnTogglePlaybackRequested;
 
     private Func<Task>? _saveHandler;
     private Func<Task>? _newProjectHandler;
@@ -669,6 +670,8 @@ public sealed class StudioStateService(UndoService undoService)
         IsPlaying = isPlaying && _frames.Count > 1;
         NotifyStateChanged();
     }
+
+    public void RequestTogglePlayback() => OnTogglePlaybackRequested?.Invoke();
 
     public void ToggleOnionSkinning()
     {

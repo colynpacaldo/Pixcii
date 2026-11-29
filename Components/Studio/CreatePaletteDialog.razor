@@ -1,0 +1,194 @@
+@inject ProjectService ProjectService
+@inject StudioConversionService Conversion
+@inject UserSessionService UserSession
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <div class="text-sm font-semibold text-[#f2efe9]">Create or import palette</div>
+    </TitleContent>
+
+    <DialogContent>
+        <MudTabs Elevation="0"
+                 Rounded="false"
+                 ApplyEffectsToContainer="true"
+                 TabPanelsClass="pt-4"
+                 ActivePanelIndex="_tabIndex"
+                 ActivePanelIndexChanged="i => _tabIndex = i">
+            <MudTabPanel Text="Hex list">
+                <div class="flex flex-col gap-3.5">
+                    <MudTextField T="string"
+                                  @bind-Value="_paletteName"
+                                  Label="Palette name"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  MaxLength="80"
+                                  Immediate="true"
+                                  Placeholder="My Retro 8" />
+
+                    <MudTextField T="string"
+                                  @bind-Value="_hexInput"
+                                  Label="Hex colors"
+                                  Variant="Variant.Outlined"
+                                  Lines="4"
+                                  Immediate="true"
+                                  Placeholder="#0F380F, #306230, #8BAC0F, #9BBC0F"
+                                  HelperText="Paste hex codes separated by commas, spaces, or newlines (2–64 colors)" />
+                </div>
+            </MudTabPanel>
+
+            <MudTabPanel Text="Lospec import">
+                <div class="flex flex-col gap-3.5">
+                    <div class="flex items-end gap-2">
+                        <div class="min-w-0 flex-1">
+                            <MudTextField T="string"
+                                          @bind-Value="_lospecInput"
+                                          Label="Lospec slug or URL"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense"
+                                          Immediate="true"
+                                          Placeholder="endesga-32"
+                                          HelperText="Example: endesga-32 or lospec.com/palette-list/pico-8" />
+                        </div>
+
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Default"
+                                   Disabled="@(_isFetching || string.IsNullOrWhiteSpace(_lospecInput))"
+                                   OnClick="FetchLospecAsync"
+                                   Class="mb-5">
+                            @(_isFetching ? "Fetching..." : "Fetch")
+                        </MudButton>
+                    </div>
+
+                    <MudTextField T="string"
+                                  @bind-Value="_paletteName"
+                                  Label="Palette name"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  MaxLength="80"
+                                  Immediate="true"
+                                  Placeholder="Fetched palette name" />
+                </div>
+            </MudTabPanel>
+        </MudTabs>
+
+        @if (!string.IsNullOrEmpty(_errorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mt-3">
+                @_errorMessage
+            </MudAlert>
+        }
+
+        @{
+            var parsed = ParsedColors;
+        }
+        <div class="px-well mt-4 flex flex-col gap-2 p-3">
+            <div class="flex items-center justify-between text-xs text-[#bdb8af]">
+                <span>Preview</span>
+                <span class="font-mono">@parsed.Length @(parsed.Length == 1 ? "color" : "colors")</span>
+            </div>
+
+            @if (parsed.Length > 0)
+            {
+                <div class="flex flex-wrap gap-1.5">
+                    @foreach (var hex in parsed)
+                    {
+                        <span title="@hex"
+                              class="h-6 w-6 rounded-[2px] border border-[#3e3e3e]"
+                              style="@($"background-color: {hex};")"></span>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="text-xs text-[#8a857d]">Enter or fetch at least 2 valid hex colors.</div>
+            }
+        </div>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Disabled="_isSaving" OnClick="Cancel">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Outlined.Palette"
+                   Disabled="@(_isSaving || string.IsNullOrWhiteSpace(_paletteName) || ParsedColors.Length < 2)"
+                   OnClick="SavePaletteAsync">
+            @(_isSaving ? "Saving..." : "Save palette")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    private int _tabIndex;
+    private string _paletteName = string.Empty;
+    private string _hexInput = string.Empty;
+    private string _lospecInput = string.Empty;
+    private string? _errorMessage;
+    private bool _isFetching;
+    private bool _isSaving;
+
+    private string[] ParsedColors => StudioConversionService.ParseHexPaletteText(_hexInput);
+
+    private async Task FetchLospecAsync()
+    {
+        if (_isFetching || string.IsNullOrWhiteSpace(_lospecInput)) return;
+        _isFetching = true;
+        _errorMessage = null;
+
+        try
+        {
+            var (name, colors) = await Conversion.FetchLospecPaletteAsync(_lospecInput);
+            if (string.IsNullOrWhiteSpace(_paletteName))
+            {
+                _paletteName = name;
+            }
+            _hexInput = string.Join(", ", colors);
+            Snackbar.Add($"Loaded {colors.Length} colors from \"{name}\".", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isFetching = false;
+        }
+    }
+
+    private async Task SavePaletteAsync()
+    {
+        var colors = ParsedColors;
+        if (_isSaving || string.IsNullOrWhiteSpace(_paletteName) || colors.Length < 2)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _errorMessage = null;
+
+        try
+        {
+            var user = await UserSession.GetCurrentUserAsync();
+            var createdBy = user?.DisplayName ?? "Local User";
+            var created = await ProjectService.CreatePaletteAsync(_paletteName, colors, createdBy);
+            await Conversion.ReloadPalettesAsync(created.Id);
+            Conversion.SetPalette(created.Id);
+
+            Snackbar.Add($"Saved palette \"{created.Name}\".", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(created.Id));
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = ex.Message;
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

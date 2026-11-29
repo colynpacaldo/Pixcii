@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Pixcii.Data;
 using Pixcii.Data.Models;
 using SixLabors.ImageSharp;
@@ -8,13 +10,18 @@ namespace Pixcii.Services;
 /// Manages source image buffers (file, paste, drop, URL), ASCII/pixel conversion settings,
 /// quick presets, edge-aware Sobel conversion, and debounced conversion runs.
 /// </summary>
-public sealed class StudioConversionService(
+public sealed partial class StudioConversionService(
     MediaConversionService conversionService,
     ProjectService projectService,
     StudioStateService studioState,
     IHttpClientFactory httpClientFactory) : IDisposable
 {
     private const int MaxSourceBytes = 5 * 1024 * 1024;
+
+    [GeneratedRegex(@"#?[0-9a-fA-F]{6}\b|#?[0-9a-fA-F]{3}\b")]
+    private static partial Regex HexTokenRegex();
+
+    private sealed record LospecPaletteResponse(string? Name, string[]? Colors);
 
     public event Action? OnChange;
 
@@ -71,14 +78,112 @@ public sealed class StudioConversionService(
             return;
         }
 
+        await ReloadPalettesAsync();
+    }
+
+    public async Task ReloadPalettesAsync(Guid? selectPaletteId = null)
+    {
         Palettes = await projectService.GetPalettesAsync();
         if (Palettes.Count > 0)
         {
-            var pico8 = Palettes.FirstOrDefault(p => p.Name == "PICO-8") ?? Palettes[0];
-            SelectedPaletteId = pico8.Id;
+            if (selectPaletteId.HasValue && Palettes.Any(p => p.Id == selectPaletteId.Value))
+            {
+                SelectedPaletteId = selectPaletteId.Value;
+            }
+            else if (SelectedPaletteId == Guid.Empty || !Palettes.Any(p => p.Id == SelectedPaletteId))
+            {
+                var pico8 = Palettes.FirstOrDefault(p => p.Name == "PICO-8") ?? Palettes[0];
+                SelectedPaletteId = pico8.Id;
+            }
         }
 
         NotifyChanged();
+    }
+
+    public async Task<(string Name, string[] HexColors)> FetchLospecPaletteAsync(
+        string slugOrUrl,
+        CancellationToken ct = default)
+    {
+        var input = slugOrUrl?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            throw new ArgumentException("Enter a Lospec palette slug or URL (e.g. endesga-32).");
+        }
+
+        var slug = input;
+        if (Uri.TryCreate(input, UriKind.Absolute, out var uri))
+        {
+            if (!uri.Host.EndsWith("lospec.com", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("Enter a valid lospec.com palette URL or palette slug.");
+            }
+            slug = uri.AbsolutePath.Trim('/').Split('/').LastOrDefault() ?? string.Empty;
+        }
+
+        slug = slug.Replace(".json", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Replace(".hex", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Trim('/');
+
+        if (string.IsNullOrWhiteSpace(slug) || !slug.All(c => char.IsLetterOrDigit(c) || c == '-' || c == '_'))
+        {
+            throw new ArgumentException("Invalid Lospec palette slug.");
+        }
+
+        using var client = httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(8);
+        using var response = await client.GetAsync($"https://lospec.com/palette-list/{slug}.json", ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new InvalidOperationException($"Lospec palette '{slug}' was not found ({(int)response.StatusCode}).");
+        }
+
+        var payload = await response.Content.ReadFromJsonAsync<LospecPaletteResponse>(cancellationToken: ct)
+            ?? throw new InvalidOperationException("Failed to read Lospec palette response.");
+
+        var colors = (payload.Colors ?? [])
+            .Select(c => MediaConversionService.FormatHexColor(MediaConversionService.ParseHexColor(c)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(64)
+            .ToArray();
+
+        if (colors.Length < 2)
+        {
+            throw new InvalidOperationException("The Lospec palette returned fewer than 2 valid colors.");
+        }
+
+        var name = string.IsNullOrWhiteSpace(payload.Name) ? slug : payload.Name.Trim();
+        return (name, colors);
+    }
+
+    public static string[] ParseHexPaletteText(string rawText)
+    {
+        if (string.IsNullOrWhiteSpace(rawText))
+        {
+            return [];
+        }
+
+        var matches = HexTokenRegex().Matches(rawText);
+        var list = new List<string>(matches.Count);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (Match match in matches)
+        {
+            try
+            {
+                var hex = MediaConversionService.FormatHexColor(MediaConversionService.ParseHexColor(match.Value));
+                if (seen.Add(hex))
+                {
+                    list.Add(hex);
+                    if (list.Count >= 64) break;
+                }
+            }
+            catch
+            {
+                // Ignore invalid hex tokens.
+            }
+        }
+
+        return [.. list];
     }
 
     public void ResetForNewProject()
