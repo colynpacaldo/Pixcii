@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Pixcii")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c9544b09bf5c6a4d835c96fc09c8da5a3c51b391")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+389521c3dd9bcba2e76289056ba0754c3d116bee")]
 [assembly: System.Reflection.AssemblyProductAttribute("Pixcii")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Pixcii")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

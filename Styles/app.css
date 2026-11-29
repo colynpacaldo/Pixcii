@@ -6,12 +6,13 @@
 @source "../Components";
 
 :root {
-  --px-bg: #141414;
+  --px-bg: #111111;
   --px-panel: #1B1B1B;
-  --px-surface: #222222;
-  --px-surface-hover: #2A2A2A;
-  --px-border: #2E2E2E;
-  --px-border-strong: #3D3D3D;
+  --px-well: #212121;
+  --px-surface: #262626;
+  --px-surface-hover: #2E2E2E;
+  --px-border: #2D2D2D;
+  --px-border-strong: #3E3E3E;
   --px-text: #EAE6DF;
   --px-text-muted: #96928B;
   --px-text-disabled: #5A5752;
@@ -28,12 +29,12 @@
 @layer utilities {
   /* Calmer low-contrast neutral checkerboard for pixel transparency */
   .pixcii-checkerboard {
-    background-color: #161616;
+    background-color: #141414;
     background-image:
-      linear-gradient(45deg, #1C1C1C 25%, transparent 25%),
-      linear-gradient(-45deg, #1C1C1C 25%, transparent 25%),
-      linear-gradient(45deg, transparent 75%, #1C1C1C 75%),
-      linear-gradient(-45deg, transparent 75%, #1C1C1C 75%);
+      linear-gradient(45deg, #1A1A1A 25%, transparent 25%),
+      linear-gradient(-45deg, #1A1A1A 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #1A1A1A 75%),
+      linear-gradient(-45deg, transparent 75%, #1A1A1A 75%);
     background-size: 12px 12px;
     background-position: 0 0, 0 6px, 6px -6px, -6px 0;
   }
@@ -49,7 +50,7 @@
 
   .px-btn {
     height: 32px;
-    border-radius: 3px;
+    border-radius: 4px;
     transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
   }
 
@@ -65,7 +66,24 @@
   }
 }
 
-/* Flat desktop-tool overrides for MudBlazor controls (no glows, 32px height, crisp 1px borders) */
+/* Concentric shape hierarchy tokens (unlayered so they beat MudBlazor defaults) */
+.px-panel {
+  background-color: var(--px-panel);
+  border: 1px solid var(--px-border);
+  border-radius: 10px;
+}
+
+.px-well {
+  background-color: var(--px-well);
+  border: 1px solid var(--px-border);
+  border-radius: 6px;
+}
+
+.px-tag {
+  border-radius: 2px;
+}
+
+/* Flat desktop-tool overrides for MudBlazor controls */
 .mud-paper,
 .mud-card,
 .mud-appbar,
@@ -78,16 +96,27 @@
   box-sizing: border-box;
 }
 
+.mud-appbar {
+  background-color: var(--px-panel) !important;
+  border-bottom: 1px solid var(--px-border) !important;
+}
+
 .mud-dialog {
-  border: 1px solid var(--px-border-strong);
-  border-radius: 4px !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+  background-color: var(--px-panel) !important;
+  border: 1px solid var(--px-border-strong) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6) !important;
+}
+
+.mud-dialog-actions {
+  padding: 12px 20px 16px !important;
+  gap: 8px;
 }
 
 .mud-button-root.mud-button {
   min-height: 32px;
   height: 32px;
-  border-radius: 3px;
+  border-radius: 4px !important;
   letter-spacing: 0;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
@@ -100,7 +129,7 @@
 
 .mud-button-root.mud-button-outlined:hover:not(:disabled) {
   background-color: var(--px-surface-hover);
-  border-color: #4D4D4D;
+  border-color: #505050;
 }
 
 .mud-button-root.mud-button-filled.mud-button-filled-primary {
@@ -118,7 +147,7 @@
 }
 
 .mud-input-outlined-border {
-  border-radius: 3px !important;
+  border-radius: 4px !important;
 }
 
 .mud-input-control .mud-input-slot {
@@ -128,7 +157,7 @@
 
 .mud-toggle-group {
   height: 32px;
-  border-radius: 3px !important;
+  border-radius: 4px !important;
   border-color: var(--px-border-strong) !important;
 }
 
@@ -143,7 +172,7 @@
 
 .mud-chip {
   height: 32px !important;
-  border-radius: 3px !important;
+  border-radius: 4px !important;
   font-size: 12px !important;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }

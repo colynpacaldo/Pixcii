@@ -666,10 +666,10 @@ public sealed class MediaConversionService
 
         var hexColor = colorMode switch
         {
-            AsciiColorMode.Monochrome => "#E2E8F0",
+            AsciiColorMode.Monochrome => "#EAE6DF",
             AsciiColorMode.MatrixGreen => FormatHexColor(ComputeMatrixGreenColor(luminance)),
             AsciiColorMode.FullColorHtml => FormatHexColor(new Rgba32(r, g, b, 255)),
-            _ => "#E2E8F0"
+            _ => "#EAE6DF"
         };
 
         return (glyph, hexColor);

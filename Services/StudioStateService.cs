@@ -8,15 +8,21 @@ public sealed class StudioStateService
     public event Action? OnChange;
     public event Action<int>? OnFrameSelected;
     private Func<Task>? _saveHandler;
+    private Func<Task>? _newProjectHandler;
+    private Func<Task>? _deleteProjectHandler;
 
     private readonly List<ArtFrame> _frames = [];
 
+    public Guid? LoadedProjectId { get; private set; }
+    public bool QuickPaintEnabled { get; private set; }
+    public bool ToolRailExpanded { get; private set; }
     public StudioTool ActiveTool { get; private set; } = StudioTool.Pencil;
     public CanvasMetadata Metadata { get; private set; } = new("Untitled Sprite", 64, 32, 8, CanvasMode.Ascii);
-    public string PrimaryColor { get; private set; } = "#22D3EE";
+    public string PrimaryColor { get; private set; } = "#E5A030";
     public char ActiveAsciiGlyph { get; private set; } = '@';
     public int ZoomPercent { get; private set; } = 100;
     public bool ShowGrid { get; private set; } = true;
+    public bool HasUnsavedChanges { get; private set; }
 
     // Live Canvas Snapshot (used by Export when timeline is empty)
     public ProjectMode CurrentProjectMode { get; private set; } = ProjectMode.Ascii;
@@ -44,6 +50,30 @@ public sealed class StudioStateService
     {
         ActiveTool = tool;
         NotifyStateChanged();
+    }
+
+    public void SetQuickPaintEnabled(bool enabled)
+    {
+        if (QuickPaintEnabled != enabled)
+        {
+            QuickPaintEnabled = enabled;
+            NotifyStateChanged();
+        }
+    }
+
+    public void ToggleToolRail()
+    {
+        ToolRailExpanded = !ToolRailExpanded;
+        NotifyStateChanged();
+    }
+
+    public void SetLoadedProjectId(Guid? projectId)
+    {
+        if (LoadedProjectId != projectId)
+        {
+            LoadedProjectId = projectId;
+            NotifyStateChanged();
+        }
     }
 
     public void SetMode(CanvasMode mode)
@@ -115,17 +145,59 @@ public sealed class StudioStateService
     public void ResetForNewProject()
     {
         _frames.Clear();
+        LoadedProjectId = null;
         ActiveFrameIndex = -1;
         IsPlaying = false;
         Fps = 8;
         ZoomPercent = 100;
+        ActiveTool = StudioTool.Pencil;
+        ActiveAsciiGlyph = '@';
+        PrimaryColor = "#E5A030";
+        OnionSkinningEnabled = false;
+        QuickPaintEnabled = false;
+        HasUnsavedChanges = false;
         Metadata = new CanvasMetadata("Untitled Sprite", 64, 32, 8, CanvasMode.Ascii);
+        NotifyStateChanged();
+    }
+
+    public void MarkDirty()
+    {
+        if (!HasUnsavedChanges)
+        {
+            HasUnsavedChanges = true;
+            NotifyStateChanged();
+        }
+    }
+
+    public void MarkSaved()
+    {
+        if (HasUnsavedChanges)
+        {
+            HasUnsavedChanges = false;
+            NotifyStateChanged();
+        }
+    }
+
+    public void ClearFrames()
+    {
+        _frames.Clear();
+        ActiveFrameIndex = -1;
+        IsPlaying = false;
+        HasUnsavedChanges = true;
         NotifyStateChanged();
     }
 
     public void RegisterSaveHandler(Func<Task>? handler) => _saveHandler = handler;
 
     public Task RequestSaveAsync() => _saveHandler?.Invoke() ?? Task.CompletedTask;
+
+    public void RegisterNewProjectHandler(Func<Task>? handler) => _newProjectHandler = handler;
+
+    public Task RequestNewProjectAsync() => _newProjectHandler?.Invoke() ?? Task.CompletedTask;
+
+    public void RegisterDeleteProjectHandler(Func<Task>? handler) => _deleteProjectHandler = handler;
+
+    public Task RequestDeleteProjectAsync() => _deleteProjectHandler?.Invoke() ?? Task.CompletedTask;
 
     // -------------------------------------------------------------------------
     // Frame Management Actions
@@ -142,6 +214,7 @@ public sealed class StudioStateService
         _frames.Insert(insertAt, frame);
         NormalizeOrderIndices();
         ActiveFrameIndex = insertAt;
+        HasUnsavedChanges = true;
 
         NotifyStateChanged();
         OnFrameSelected?.Invoke(ActiveFrameIndex);
@@ -156,6 +229,7 @@ public sealed class StudioStateService
 
         current.AsciiContent = asciiContent;
         current.PixelDataBase64 = pixelDataBase64;
+        HasUnsavedChanges = true;
         NotifyStateChanged();
     }
 
@@ -179,6 +253,7 @@ public sealed class StudioStateService
         _frames.Insert(index + 1, copy);
         NormalizeOrderIndices();
         ActiveFrameIndex = index + 1;
+        HasUnsavedChanges = true;
 
         NotifyStateChanged();
         OnFrameSelected?.Invoke(ActiveFrameIndex);
@@ -193,6 +268,7 @@ public sealed class StudioStateService
 
         _frames.RemoveAt(index);
         NormalizeOrderIndices();
+        HasUnsavedChanges = true;
 
         if (_frames.Count == 0)
         {
@@ -218,6 +294,7 @@ public sealed class StudioStateService
         (_frames[index - 1], _frames[index]) = (_frames[index], _frames[index - 1]);
         NormalizeOrderIndices();
         ActiveFrameIndex = index - 1;
+        HasUnsavedChanges = true;
         NotifyStateChanged();
     }
 
@@ -231,6 +308,7 @@ public sealed class StudioStateService
         (_frames[index], _frames[index + 1]) = (_frames[index + 1], _frames[index]);
         NormalizeOrderIndices();
         ActiveFrameIndex = index + 1;
+        HasUnsavedChanges = true;
         NotifyStateChanged();
     }
 

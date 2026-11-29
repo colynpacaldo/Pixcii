@@ -263,4 +263,27 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         await db.SaveChangesAsync(ct);
         return fork;
     }
+
+    public async Task<bool> DeleteProjectAsync(Guid projectId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var project = await db.StudioProjects
+            .FirstOrDefaultAsync(p => p.Id == projectId, ct);
+        if (project is null)
+        {
+            return false;
+        }
+
+        // Preserve any remixed child projects by clearing their RemixedFromId reference first.
+        await db.StudioProjects
+            .Where(p => p.RemixedFromId == projectId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.RemixedFromId, (Guid?)null), ct);
+
+        db.StudioProjects.Remove(project);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return true;
+    }
 }

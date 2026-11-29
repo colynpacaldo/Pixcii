@@ -10,27 +10,37 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<MudLayout Class="h-screen w-screen overflow-hidden bg-[#141414]">
+<MudLayout Class="h-screen w-screen overflow-hidden bg-[#111111]">
     @* Top Toolbar *@
-    <MudAppBar Elevation="0" Dense="true" Class="border-b border-[#2e2e2e] bg-[#1b1b1b] px-3">
-        <MudIconButton Icon="@Icons.Material.Filled.Menu"
-                       Color="Color.Inherit"
-                       Edge="Edge.Start"
-                       Size="Size.Small"
-                       OnClick="ToggleDrawer"
-                       aria-label="Toggle tool panel" />
+    <MudAppBar Elevation="0" Dense="true" Class="px-4">
+        @if (!IsGalleryRoute)
+        {
+            <MudTooltip Text="@(StudioState.ToolRailExpanded ? "Collapse tool labels" : "Expand tool labels")">
+                <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                               Color="Color.Inherit"
+                               Edge="Edge.Start"
+                               Size="Size.Small"
+                               OnClick="() => StudioState.ToggleToolRail()"
+                               aria-label="Toggle tool rail labels" />
+            </MudTooltip>
+        }
 
-        <div class="ml-2 flex items-center gap-2">
-            <div class="flex h-7 w-7 items-center justify-center rounded-[3px] border border-[#3d3d3d] bg-[#222222] font-mono text-xs font-semibold text-[#e5a030]">
+        <div class="@(IsGalleryRoute ? "flex items-center gap-2.5" : "ml-2 flex items-center gap-2.5")">
+            <div class="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#3e3e3e] bg-[#262626] font-mono text-xs font-semibold text-[#e5a030]">
                 P#
             </div>
-            <span class="text-sm font-semibold text-[#eae6df]">Pixcii</span>
+            <span class="text-sm font-semibold tracking-tight text-[#eae6df]">Pixcii</span>
         </div>
 
         @if (!IsGalleryRoute)
         {
-            <div class="ml-5 hidden items-center gap-2 rounded-[3px] border border-[#2e2e2e] bg-[#222222] px-2.5 py-1 md:flex">
+            <div class="mx-4 hidden h-4 w-px bg-[#2d2d2d] md:block"></div>
+            <div class="hidden items-center gap-2.5 rounded-[6px] border border-[#2d2d2d] bg-[#212121] px-3 py-1 md:flex">
                 <span class="max-w-[180px] truncate text-xs text-[#eae6df]">@StudioState.Metadata.ProjectName</span>
+                @if (StudioState.HasUnsavedChanges)
+                {
+                    <span class="h-1.5 w-1.5 rounded-full bg-[#e5a030]" title="Unsaved changes"></span>
+                }
                 <span class="text-[#5a5752]">|</span>
                 <span class="font-mono text-[11px] text-[#96928b]">@StudioState.Metadata.Width&times;@StudioState.Metadata.Height</span>
                 <span class="text-[#5a5752]">|</span>
@@ -41,18 +51,20 @@
         <MudSpacer />
 
         @* Navigation *@
-        <div class="mr-3 flex items-center gap-1">
-            <MudButton Variant="Variant.Text"
+        <div class="flex items-center gap-1.5">
+            <MudButton Variant="@(!IsGalleryRoute ? Variant.Outlined : Variant.Text)"
                        Color="Color.Inherit"
                        Size="Size.Small"
                        StartIcon="@Icons.Material.Outlined.Brush"
+                       Class="@(!IsGalleryRoute ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]")"
                        Href="/studio">
                 Studio
             </MudButton>
-            <MudButton Variant="Variant.Text"
+            <MudButton Variant="@(IsGalleryRoute ? Variant.Outlined : Variant.Text)"
                        Color="Color.Inherit"
                        Size="Size.Small"
                        StartIcon="@Icons.Material.Outlined.GridView"
+                       Class="@(IsGalleryRoute ? "border-[#3e3e3e] bg-[#262626] text-[#eae6df]" : "text-[#96928b] hover:text-[#eae6df]")"
                        Href="/gallery">
                 Gallery
             </MudButton>
@@ -61,7 +73,18 @@
         @* Primary & Secondary Actions *@
         @if (!IsGalleryRoute)
         {
+            <div class="mx-3 h-4 w-px bg-[#2d2d2d]"></div>
             <div class="flex items-center gap-2">
+                <MudTooltip Text="New project">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Default"
+                               Size="Size.Small"
+                               StartIcon="@Icons.Material.Outlined.NoteAdd"
+                               OnClick="HandleNewProjectAsync">
+                        New
+                    </MudButton>
+                </MudTooltip>
+
                 <MudButton Variant="Variant.Outlined"
                            Color="Color.Default"
                            Size="Size.Small"
@@ -69,6 +92,19 @@
                            OnClick="HandleSaveAsync">
                     Save
                 </MudButton>
+
+                @if (StudioState.LoadedProjectId.HasValue)
+                {
+                    <MudTooltip Text="Delete saved project">
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Error"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Outlined.DeleteOutline"
+                                   OnClick="HandleDeleteProjectAsync">
+                            Delete
+                        </MudButton>
+                    </MudTooltip>
+                }
 
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Primary"
@@ -81,81 +117,8 @@
         }
     </MudAppBar>
 
-    @* Secondary Tool Drawer *@
-    <MudDrawer @bind-Open="_drawerOpen"
-               Variant="DrawerVariant.Persistent"
-               ClipMode="DrawerClipMode.Always"
-               Elevation="0"
-               Class="border-r border-[#2e2e2e] bg-[#1b1b1b]">
-        <div class="flex h-full flex-col justify-between p-4 select-none">
-            <div class="flex flex-col gap-5">
-                <div>
-                    <div class="mb-2 text-sm font-semibold text-[#eae6df]">Tools</div>
-                    <div class="grid grid-cols-2 gap-1.5">
-                        @foreach (var tool in _tools)
-                        {
-                            var isSelected = StudioState.ActiveTool == tool.Tool;
-                            <MudButton Variant="@(isSelected ? Variant.Filled : Variant.Outlined)"
-                                       Color="@(isSelected ? Color.Primary : Color.Default)"
-                                       Size="Size.Small"
-                                       StartIcon="@tool.Icon"
-                                       Class="justify-start text-xs"
-                                       OnClick="() => StudioState.SelectTool(tool.Tool)">
-                                @tool.Label
-                            </MudButton>
-                        }
-                    </div>
-                </div>
-
-                <hr class="m-0 border-0 border-t border-[#2e2e2e]" />
-
-                <div class="flex flex-col gap-2">
-                    <div class="text-sm font-semibold text-[#eae6df]">Ink &amp; glyph</div>
-                    <div class="flex items-center gap-2 rounded-[3px] border border-[#2e2e2e] bg-[#222222] p-2">
-                        <div class="h-7 w-7 shrink-0 rounded-[2px] border border-[#3d3d3d]"
-                             style="@($"background-color: {StudioState.PrimaryColor};")">
-                        </div>
-                        <div class="flex flex-col leading-tight">
-                            <span class="font-mono text-[11px] text-[#eae6df]">@StudioState.PrimaryColor</span>
-                            <span class="font-mono text-[11px] text-[#96928b]">Glyph '@StudioState.ActiveAsciiGlyph'</span>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-6 gap-1">
-                        @foreach (var ch in _quickGlyphs)
-                        {
-                            var selected = StudioState.ActiveAsciiGlyph == ch;
-                            <button type="button"
-                                    @onclick="() => StudioState.SetActiveGlyph(ch)"
-                                    class="@(selected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#2e2e2e] bg-[#222222] text-[#eae6df] hover:bg-[#2a2a2a]") px-control flex h-8 items-center justify-center rounded-[3px] border font-mono text-xs transition-colors duration-150 cursor-pointer">
-                                @ch
-                            </button>
-                        }
-                    </div>
-                </div>
-
-                <hr class="m-0 border-0 border-t border-[#2e2e2e]" />
-
-                <div class="flex flex-col gap-2">
-                    <div class="text-sm font-semibold text-[#eae6df]">View</div>
-                    <MudSwitch T="bool"
-                               Value="StudioState.ShowGrid"
-                               ValueChanged="@(_ => StudioState.ToggleGrid())"
-                               Color="Color.Primary"
-                               Label="Pixel grid"
-                               Size="Size.Small" />
-                </div>
-            </div>
-
-            <div class="rounded-[3px] border border-[#2e2e2e] bg-[#222222] px-3 py-2 text-xs text-[#96928b]">
-                <div>Tool: <span class="text-[#eae6df]">@StudioState.ActiveTool</span></div>
-                <div>Mode: <span class="text-[#eae6df]">@StudioState.Metadata.Mode</span></div>
-            </div>
-        </div>
-    </MudDrawer>
-
     @* Workspace Area *@
-    <MudMainContent Class="flex h-screen min-w-0 flex-col overflow-hidden">
+    <MudMainContent Class="flex h-screen min-w-0 flex-col overflow-hidden bg-[#111111]">
         <div class="pixcii-workspace flex min-w-0 flex-1 overflow-hidden">
             @Body
         </div>
@@ -163,14 +126,21 @@
         @if (!IsGalleryRoute)
         {
             var sizeUnit = StudioState.CurrentProjectMode == ProjectMode.Ascii ? "chars" : "px";
-            <footer class="flex h-7 shrink-0 items-center justify-between border-t border-[#2e2e2e] bg-[#1b1b1b] px-4 text-[11px] text-[#96928b]">
+            <footer class="flex h-7 shrink-0 items-center justify-between border-t border-[#2d2d2d] bg-[#1b1b1b] px-4 text-[11px] text-[#96928b]">
                 <div class="flex items-center gap-4">
                     <span>Canvas <span class="font-mono text-[#eae6df]">@StudioState.Metadata.Width&times;@StudioState.Metadata.Height @sizeUnit</span></span>
-                    <span>Grid <span class="font-mono text-[#eae6df]">@(StudioState.ShowGrid ? "On" : "Off")</span></span>
+                    <span class="hidden sm:inline">Tool <span class="font-mono text-[#eae6df]">@FormatToolName(StudioState.ActiveTool)</span></span>
+                    <span class="hidden md:inline">Frames <span class="font-mono text-[#eae6df]">@StudioState.Frames.Count</span></span>
+                    @if (StudioState.CurrentProjectMode == ProjectMode.PixelArt)
+                    {
+                        <span>Grid <span class="font-mono text-[#eae6df]">@(StudioState.ShowGrid ? "On" : "Off")</span></span>
+                    }
                 </div>
                 <div class="flex items-center gap-4">
                     <span>Zoom <span class="font-mono text-[#eae6df]">@StudioState.ZoomPercent%</span></span>
-                    <span>Ready</span>
+                    <span class="@(StudioState.HasUnsavedChanges ? "text-[#e5a030]" : "text-[#96928b]")">
+                        @(StudioState.HasUnsavedChanges ? "Unsaved" : "Ready")
+                    </span>
                 </div>
             </footer>
         }
@@ -184,20 +154,6 @@
 </div>
 
 @code {
-    private bool _drawerOpen = false;
-
-    private static readonly char[] _quickGlyphs = ['@', '#', '%', '*', '+', ':', '.', '/', '\\', '|', '-', '~'];
-
-    private static readonly (StudioTool Tool, string Label, string Icon)[] _tools =
-    [
-        (StudioTool.Pencil, "Pencil", Icons.Material.Outlined.Edit),
-        (StudioTool.Eraser, "Eraser", Icons.Material.Outlined.AutoFixOff),
-        (StudioTool.AsciiBrush, "ASCII", Icons.Material.Outlined.TextFields),
-        (StudioTool.FillBucket, "Fill", Icons.Material.Outlined.FormatColorFill),
-        (StudioTool.Eyedropper, "Picker", Icons.Material.Outlined.Colorize),
-        (StudioTool.Marquee, "Select", Icons.Material.Outlined.SelectAll)
-    ];
-
     private bool IsGalleryRoute =>
         Navigation.ToBaseRelativePath(Navigation.Uri)
             .StartsWith("gallery", StringComparison.OrdinalIgnoreCase);
@@ -208,12 +164,11 @@
         Navigation.LocationChanged += HandleLocationChanged;
     }
 
-    private void ToggleDrawer() => _drawerOpen = !_drawerOpen;
+    private Task HandleNewProjectAsync() => StudioState.RequestNewProjectAsync();
 
-    private async Task HandleSaveAsync()
-    {
-        await StudioState.RequestSaveAsync();
-    }
+    private Task HandleSaveAsync() => StudioState.RequestSaveAsync();
+
+    private Task HandleDeleteProjectAsync() => StudioState.RequestDeleteProjectAsync();
 
     private async Task HandleExportAsync()
     {
@@ -230,6 +185,17 @@
         => InvokeAsync(StateHasChanged);
 
     private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    private static string FormatToolName(StudioTool tool) => tool switch
+    {
+        StudioTool.Pencil => "Pencil",
+        StudioTool.Eraser => "Eraser",
+        StudioTool.AsciiBrush => "ASCII brush",
+        StudioTool.FillBucket => "Fill",
+        StudioTool.Eyedropper => "Picker",
+        StudioTool.Marquee => "Select",
+        _ => tool.ToString()
+    };
 
     public void Dispose()
     {

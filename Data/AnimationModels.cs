@@ -35,7 +35,7 @@ public static class FrameSerialization
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
-    public static string SerializeAscii(AsciiResult result)
+    public static string SerializeAscii(AsciiResult result, AsciiColorMode colorMode = AsciiColorMode.FullColorHtml)
     {
         var total = result.Rows * result.Columns;
         var glyphs = new string[total];
@@ -56,7 +56,7 @@ public static class FrameSerialization
         var payload = new AsciiFramePayload(
             result.Columns,
             result.Rows,
-            AsciiColorMode.FullColorHtml,
+            colorMode,
             glyphs,
             colors);
 
@@ -66,7 +66,7 @@ public static class FrameSerialization
     public static AsciiResult? DeserializeAscii(
         string? content,
         Func<AsciiCell[,], AsciiColorMode, (string PlainText, string ColoredHtml)> htmlBuilder,
-        AsciiColorMode fallbackMode = AsciiColorMode.FullColorHtml)
+        AsciiColorMode? fallbackMode = null)
     {
         if (string.IsNullOrWhiteSpace(content))
         {
@@ -89,13 +89,14 @@ public static class FrameSerialization
                             : ' ';
                         var color = idx < payload.Colors.Length && !string.IsNullOrWhiteSpace(payload.Colors[idx])
                             ? payload.Colors[idx]
-                            : "#E2E8F0";
+                            : "#EAE6DF";
                         grid[r, c] = new AsciiCell(glyph, color);
                         idx++;
                     }
                 }
 
-                var (plainText, coloredHtml) = htmlBuilder(grid, fallbackMode);
+                var effectiveMode = fallbackMode ?? payload.ColorMode;
+                var (plainText, coloredHtml) = htmlBuilder(grid, effectiveMode);
                 return new AsciiResult(payload.Columns, payload.Rows, plainText, coloredHtml, grid);
             }
         }
@@ -118,11 +119,11 @@ public static class FrameSerialization
             for (var c = 0; c < cols; c++)
             {
                 var ch = c < lines[r].Length ? lines[r][c] : ' ';
-                textGrid[r, c] = new AsciiCell(ch, "#E2E8F0");
+                textGrid[r, c] = new AsciiCell(ch, "#EAE6DF");
             }
         }
 
-        var built = htmlBuilder(textGrid, fallbackMode);
+        var built = htmlBuilder(textGrid, fallbackMode ?? AsciiColorMode.FullColorHtml);
         return new AsciiResult(cols, rows, built.PlainText, built.ColoredHtml, textGrid);
     }
 

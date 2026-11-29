@@ -1,13 +1,15 @@
 @implements IDisposable
 @inject StudioStateService StudioState
 @inject MediaConversionService ConversionService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
-<div class="flex shrink-0 flex-col border-t border-[#2e2e2e] bg-[#1b1b1b] select-none">
+<section class="px-panel flex shrink-0 flex-col overflow-hidden select-none">
     @* ===================================================================== *@
     @* TIMELINE CONTROLS                                                     *@
     @* ===================================================================== *@
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2e2e2e] px-4 py-2">
-        <div class="flex items-center gap-1">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2d2d2d] px-4 py-2.5">
+        <div class="flex flex-wrap items-center gap-1.5">
             <MudButton Variant="Variant.Outlined"
                        Color="Color.Default"
                        Size="Size.Small"
@@ -17,12 +19,14 @@
                 Add frame
             </MudButton>
 
+            <div class="mx-1 h-4 w-px bg-[#2d2d2d]"></div>
+
             <MudTooltip Text="Duplicate frame">
                 <MudIconButton Icon="@Icons.Material.Outlined.ContentCopy"
                                Size="Size.Small"
                                Color="Color.Default"
                                Disabled="@(StudioState.ActiveFrameIndex < 0)"
-                               OnClick="() => StudioState.DuplicateFrame(StudioState.ActiveFrameIndex)" />
+                               OnClick="HandleDuplicateActiveFrame" />
             </MudTooltip>
 
             <MudTooltip Text="Move left">
@@ -30,7 +34,7 @@
                                Size="Size.Small"
                                Color="Color.Default"
                                Disabled="@(StudioState.ActiveFrameIndex <= 0)"
-                               OnClick="() => StudioState.MoveFrameLeft(StudioState.ActiveFrameIndex)" />
+                               OnClick="HandleMoveFrameLeft" />
             </MudTooltip>
 
             <MudTooltip Text="Move right">
@@ -38,20 +42,28 @@
                                Size="Size.Small"
                                Color="Color.Default"
                                Disabled="@(StudioState.ActiveFrameIndex < 0 || StudioState.ActiveFrameIndex >= StudioState.Frames.Count - 1)"
-                               OnClick="() => StudioState.MoveFrameRight(StudioState.ActiveFrameIndex)" />
+                               OnClick="HandleMoveFrameRight" />
             </MudTooltip>
 
-            <MudTooltip Text="Delete frame">
+            <MudTooltip Text="Delete active frame">
                 <MudIconButton Icon="@Icons.Material.Outlined.Delete"
                                Size="Size.Small"
                                Color="Color.Error"
                                Disabled="@(StudioState.ActiveFrameIndex < 0)"
-                               OnClick="HandleDeleteActiveFrame" />
+                               OnClick="() => HandleDeleteFrameAsync(StudioState.ActiveFrameIndex)" />
+            </MudTooltip>
+
+            <MudTooltip Text="Clear all frames">
+                <MudIconButton Icon="@Icons.Material.Outlined.DeleteSweep"
+                               Size="Size.Small"
+                               Color="Color.Error"
+                               Disabled="@(StudioState.Frames.Count == 0)"
+                               OnClick="HandleClearAllFramesAsync" />
             </MudTooltip>
         </div>
 
-        <div class="flex items-center gap-2">
-            <div class="flex h-8 items-center gap-0.5 rounded-[3px] border border-[#3d3d3d] bg-[#222222] px-1">
+        <div class="flex items-center gap-2.5">
+            <div class="px-well flex h-8 items-center gap-0.5 px-1">
                 <MudTooltip Text="Previous frame">
                     <MudIconButton Icon="@Icons.Material.Filled.SkipPrevious"
                                    Size="Size.Small"
@@ -77,7 +89,7 @@
                 </MudTooltip>
             </div>
 
-            <div class="flex h-8 items-center gap-2 rounded-[3px] border border-[#3d3d3d] bg-[#222222] px-2.5">
+            <div class="px-well flex h-8 items-center gap-3 px-3">
                 <span class="font-mono text-[11px] text-[#eae6df]">@StudioState.Fps FPS</span>
                 <div class="w-24">
                     <MudSlider T="int"
@@ -101,6 +113,8 @@
                            Label="Onion skin"
                            Size="Size.Small" />
             </MudTooltip>
+
+            <div class="h-4 w-px bg-[#2d2d2d]"></div>
 
             <MudMenu Label="Effects"
                      Variant="Variant.Outlined"
@@ -132,10 +146,10 @@
     @* ===================================================================== *@
     @* HORIZONTAL FILMSTRIP                                                  *@
     @* ===================================================================== *@
-    <div class="flex h-24 items-center gap-2 overflow-x-auto px-4 py-2">
+    <div class="flex h-[108px] items-center gap-2.5 overflow-x-auto px-4 py-2.5">
         @if (StudioState.Frames.Count == 0)
         {
-            <div class="flex h-full w-full items-center justify-center rounded-[3px] border border-dashed border-[#3d3d3d] text-xs text-[#96928b]">
+            <div class="px-well flex h-full w-full items-center justify-center border-dashed text-xs text-[#96928b]">
                 No frames yet. Click Add frame or choose Effects.
             </div>
         }
@@ -150,13 +164,22 @@
                 <div @key="frame.Id"
                      @onclick="() => SelectFrame(idx)"
                      tabindex="0"
-                     class="@(isActive ? "border-[#e5a030] bg-[#222222]" : "border-[#2e2e2e] bg-[#222222] hover:border-[#4d4d4d]") px-control flex h-full w-24 shrink-0 cursor-pointer flex-col justify-between rounded-[3px] border p-1.5 transition-colors duration-150">
-                    <div class="flex items-center justify-between font-mono text-[11px]">
+                     class="@(isActive ? "border-[#e5a030] bg-[#262626]" : "border-[#2d2d2d] bg-[#212121] hover:border-[#4d4d4d]") group px-control relative flex h-full w-24 shrink-0 cursor-pointer flex-col justify-between gap-1.5 rounded-[6px] border p-2 transition-colors duration-150">
+                    <div class="flex items-center justify-between font-mono text-[11px] leading-none">
                         <span class="@(isActive ? "font-semibold text-[#e5a030]" : "text-[#96928b]")">#@((idx + 1).ToString("D2"))</span>
-                        <span class="text-[#5a5752]">@(frame.DurationMs)ms</span>
+                        <div class="flex items-center gap-1">
+                            <span class="text-[#5a5752]">@(frame.DurationMs)ms</span>
+                            <button type="button"
+                                    title="@($"Delete frame #{idx + 1:D2}")"
+                                    @onclick="() => HandleDeleteFrameAsync(idx)"
+                                    @onclick:stopPropagation="true"
+                                    class="hidden h-3.5 w-3.5 items-center justify-center rounded-[2px] text-[#96928b] group-hover:flex hover:bg-[#c95a52]/20 hover:text-[#e07a72] cursor-pointer">
+                                &times;
+                            </button>
+                        </div>
                     </div>
 
-                    <div class="pixcii-checkerboard flex h-12 w-full items-center justify-center overflow-hidden rounded-[2px] border border-[#2e2e2e]">
+                    <div class="pixcii-checkerboard flex min-h-0 flex-1 w-full items-center justify-center overflow-hidden rounded-[2px] border border-[#2d2d2d]">
                         @if (!string.IsNullOrEmpty(frame.PixelDataBase64))
                         {
                             <img src="@($"data:image/png;base64,{frame.PixelDataBase64}")"
@@ -166,14 +189,14 @@
                         }
                         else
                         {
-                            <pre class="m-0 overflow-hidden font-mono text-[3px] leading-[1.05] text-[#eae6df] whitespace-pre">@GetMiniAsciiPreview(frame.AsciiContent)</pre>
+                            <pre class="m-0 overflow-hidden font-mono text-[3px] leading-[1.05] text-[#eae6df] whitespace-pre">@GetMiniAsciiPreview(frame)</pre>
                         }
                     </div>
                 </div>
             }
         }
     </div>
-</div>
+</section>
 
 @code {
     [Parameter] public ProjectMode Mode { get; set; }
@@ -182,6 +205,7 @@
     [Parameter] public EventCallback<AnimationFxPreset> OnGenerateFx { get; set; }
 
     private CancellationTokenSource? _playbackCts;
+    private readonly Dictionary<Guid, (string? Source, string Preview)> _miniAsciiCache = [];
 
     protected override void OnInitialized()
     {
@@ -206,10 +230,73 @@
         StudioState.SelectFrame(index);
     }
 
-    private void HandleDeleteActiveFrame()
+    private void HandleDuplicateActiveFrame()
     {
         StopPlayback();
-        StudioState.DeleteFrame(StudioState.ActiveFrameIndex);
+        StudioState.DuplicateFrame(StudioState.ActiveFrameIndex);
+    }
+
+    private void HandleMoveFrameLeft()
+    {
+        StopPlayback();
+        StudioState.MoveFrameLeft(StudioState.ActiveFrameIndex);
+    }
+
+    private void HandleMoveFrameRight()
+    {
+        StopPlayback();
+        StudioState.MoveFrameRight(StudioState.ActiveFrameIndex);
+    }
+
+    private async Task HandleDeleteFrameAsync(int index)
+    {
+        if (index < 0 || index >= StudioState.Frames.Count)
+        {
+            return;
+        }
+
+        StopPlayback();
+
+        var frameLabel = $"#{(index + 1):D2}";
+        var confirmed = await ShowConfirmAsync(
+            $"Delete frame {frameLabel}?",
+            $"Are you sure you want to remove frame {frameLabel} from the timeline?",
+            "This cannot be undone.",
+            "Delete frame");
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        StudioState.DeleteFrame(index);
+        Snackbar.Add($"Deleted frame {frameLabel}.", Severity.Info);
+    }
+
+    private async Task HandleClearAllFramesAsync()
+    {
+        if (StudioState.Frames.Count == 0)
+        {
+            return;
+        }
+
+        StopPlayback();
+
+        var count = StudioState.Frames.Count;
+        var confirmed = await ShowConfirmAsync(
+            "Clear all frames?",
+            $"Are you sure you want to delete all {count} {(count == 1 ? "frame" : "frames")} from the timeline?",
+            "Your current canvas preview will remain, but the timeline will be emptied.",
+            "Clear frames");
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        _miniAsciiCache.Clear();
+        StudioState.ClearFrames();
+        Snackbar.Add("Cleared all timeline frames.", Severity.Info);
     }
 
     private void HandleStepBackward()
@@ -286,12 +373,43 @@
         }
     }
 
-    private string GetMiniAsciiPreview(string? asciiContent)
+    private string GetMiniAsciiPreview(ArtFrame frame)
     {
+        if (_miniAsciiCache.TryGetValue(frame.Id, out var cached) &&
+            string.Equals(cached.Source, frame.AsciiContent, StringComparison.Ordinal))
+        {
+            return cached.Preview;
+        }
+
         var parsed = FrameSerialization.DeserializeAscii(
-            asciiContent,
+            frame.AsciiContent,
             MediaConversionService.BuildAsciiTextAndHtml);
-        return parsed?.PlainText ?? string.Empty;
+        var preview = parsed?.PlainText ?? string.Empty;
+        _miniAsciiCache[frame.Id] = (frame.AsciiContent, preview);
+        return preview;
+    }
+
+    private async Task<bool> ShowConfirmAsync(string title, string message, string? detail, string confirmText)
+    {
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.Title, title },
+            { x => x.Message, message },
+            { x => x.Detail, detail },
+            { x => x.ConfirmText, confirmText },
+            { x => x.IsDestructive, true }
+        };
+
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            FullWidth = true
+        };
+
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>(title, parameters, options);
+        var result = await dialog.Result;
+        return result is { Canceled: false, Data: true };
     }
 
     private void HandleStateChanged() => InvokeAsync(StateHasChanged);

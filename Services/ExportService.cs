@@ -62,7 +62,7 @@ public sealed class ExportService
             foreach (var frame in frames)
             {
                 ct.ThrowIfCancellationRequested();
-                var img = RasterizeFrame(frame, mode, scale, transparentBackground ? null : "#0B0D12");
+                var img = RasterizeFrame(frame, mode, scale, transparentBackground ? null : "#141414");
                 var delayCs = frame.DurationMs > 0
                     ? Math.Max(2, (int)Math.Round(frame.DurationMs / 10.0))
                     : defaultDelayCentiseconds;
@@ -355,8 +355,8 @@ public sealed class ExportService
         sb.AppendLine("  <meta charset=\"utf-8\" />");
         sb.AppendLine($"  <title>{safeTitle} — Pixcii Export</title>");
         sb.AppendLine("  <style>");
-        sb.AppendLine("    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0d12; color: #e2e8f0; font-family: 'JetBrains Mono', ui-monospace, monospace; }");
-        sb.AppendLine("    .stage { padding: 24px; border-radius: 10px; border: 1px solid #232838; background: #10131c; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }");
+        sb.AppendLine("    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #141414; color: #eae6df; font-family: 'JetBrains Mono', ui-monospace, monospace; }");
+        sb.AppendLine("    .stage { padding: 24px; border-radius: 6px; border: 1px solid #2e2e2e; background: #1b1b1b; }");
         sb.AppendLine("    pre { margin: 0; font-size: 12px; line-height: 1.15; white-space: pre; }");
         sb.AppendLine("    .frame { display: none; }");
         sb.AppendLine("    .frame.active { display: block; }");
@@ -488,7 +488,7 @@ public sealed class ExportService
         var cellH = GlyphCellHeight * cellScale;
 
         var bg = string.IsNullOrWhiteSpace(backgroundHex)
-            ? new Rgba32(11, 13, 18, 255)
+            ? new Rgba32(20, 20, 20, 255)
             : MediaConversionService.ParseHexColor(backgroundHex);
 
         var image = new Image<Rgba32>(cols * cellW, rows * cellH, bg);

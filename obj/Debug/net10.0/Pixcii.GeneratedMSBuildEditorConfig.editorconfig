@@ -23,61 +23,65 @@ build_property.TargetFrameworkVersion = v10.0
 build_property.EntryPointFilePath = 
 build_property.RootNamespace = Pixcii
 build_property.RootNamespace = Pixcii
-build_property.ProjectDir = C:\Users\Lenovo\.gemini\antigravity\scratch\Pixcii\
+build_property.ProjectDir = C:\Users\Lenovo\Pixcii\
 build_property.EnableComHosting = 
 build_property.EnableGeneratedComInterfaceComImportInterop = 
 build_property.RazorLangVersion = 10.0
 build_property.SupportLocalizedComponentNames = 
 build_property.GenerateRazorMetadataSourceChecksumAttributes = 
-build_property.MSBuildProjectDirectory = C:\Users\Lenovo\.gemini\antigravity\scratch\Pixcii
+build_property.MSBuildProjectDirectory = C:\Users\Lenovo\Pixcii
 build_property._RazorSourceGeneratorDebug = 
 build_property.EffectiveAnalysisLevelStyle = 10.0
 build_property.EnableCodeStyleSeverity = 
 
-[C:/Users/Lenovo/.gemini/antigravity/scratch/Pixcii/Components/App.razor]
+[C:/Users/Lenovo/Pixcii/Components/App.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xBcHAucmF6b3I=
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Lenovo/.gemini/antigravity/scratch/Pixcii/Components/Layout/MainLayout.razor]
+[C:/Users/Lenovo/Pixcii/Components/Layout/MainLayout.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xMYXlvdXRcTWFpbkxheW91dC5yYXpvcg==
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Lenovo/.gemini/antigravity/scratch/Pixcii/Components/Pages/Error.razor]
+[C:/Users/Lenovo/Pixcii/Components/Pages/Error.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xQYWdlc1xFcnJvci5yYXpvcg==
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Lenovo/.gemini/antigravity/scratch/Pixcii/Components/Pages/Gallery.razor]
+[C:/Users/Lenovo/Pixcii/Components/Pages/Gallery.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xQYWdlc1xHYWxsZXJ5LnJhem9y
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Lenovo/.gemini/antigravity/scratch/Pixcii/Components/Pages/NotFound.razor]
+[C:/Users/Lenovo/Pixcii/Components/Pages/NotFound.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xQYWdlc1xOb3RGb3VuZC5yYXpvcg==
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Lenovo/.gemini/antigravity/scratch/Pixcii/Components/Pages/Studio.razor]
+[C:/Users/Lenovo/Pixcii/Components/Pages/Studio.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xQYWdlc1xTdHVkaW8ucmF6b3I=
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Lenovo/.gemini/antigravity/scratch/Pixcii/Components/Routes.razor]
+[C:/Users/Lenovo/Pixcii/Components/Routes.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xSb3V0ZXMucmF6b3I=
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Lenovo/.gemini/antigravity/scratch/Pixcii/Components/Studio/AnimationTimeline.razor]
+[C:/Users/Lenovo/Pixcii/Components/Studio/AnimationTimeline.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xTdHVkaW9cQW5pbWF0aW9uVGltZWxpbmUucmF6b3I=
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Lenovo/.gemini/antigravity/scratch/Pixcii/Components/Studio/ExportDialog.razor]
+[C:/Users/Lenovo/Pixcii/Components/Studio/ConfirmDialog.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xTdHVkaW9cQ29uZmlybURpYWxvZy5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/Lenovo/Pixcii/Components/Studio/ExportDialog.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xTdHVkaW9cRXhwb3J0RGlhbG9nLnJhem9y
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Lenovo/.gemini/antigravity/scratch/Pixcii/Components/Studio/SaveProjectDialog.razor]
+[C:/Users/Lenovo/Pixcii/Components/Studio/SaveProjectDialog.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xTdHVkaW9cU2F2ZVByb2plY3REaWFsb2cucmF6b3I=
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Lenovo/.gemini/antigravity/scratch/Pixcii/Components/_Imports.razor]
+[C:/Users/Lenovo/Pixcii/Components/_Imports.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xfSW1wb3J0cy5yYXpvcg==
 build_metadata.AdditionalFiles.CssScope = 
 
-[C:/Users/Lenovo/.gemini/antigravity/scratch/Pixcii/Components/Layout/ReconnectModal.razor]
+[C:/Users/Lenovo/Pixcii/Components/Layout/ReconnectModal.razor]
 build_metadata.AdditionalFiles.TargetPath = Q29tcG9uZW50c1xMYXlvdXRcUmVjb25uZWN0TW9kYWwucmF6b3I=
 build_metadata.AdditionalFiles.CssScope = b-ijkmu3jgca

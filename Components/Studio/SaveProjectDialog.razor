@@ -2,7 +2,9 @@
 
 <MudDialog>
     <TitleContent>
-        <div class="text-sm font-semibold text-[#eae6df]">Save project</div>
+        <div class="text-sm font-semibold text-[#eae6df]">
+            @(AllowSaveAsCopy ? "Save project" : "Save new project")
+        </div>
     </TitleContent>
 
     <DialogContent>
@@ -25,7 +27,7 @@
                           Immediate="true"
                           Placeholder="Your name" />
 
-            <div class="rounded-[3px] border border-[#2e2e2e] bg-[#222222] p-3">
+            <div class="px-well p-3">
                 <MudSwitch T="bool"
                            @bind-Value="_isPublic"
                            Color="Color.Primary"
@@ -38,19 +40,28 @@
     </DialogContent>
 
     <DialogActions>
-        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
+        @if (AllowSaveAsCopy)
+        {
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Default"
+                       Disabled="@(string.IsNullOrWhiteSpace(_title) || string.IsNullOrWhiteSpace(_authorName))"
+                       OnClick="() => Submit(asNewCopy: true)">
+                Save as copy
+            </MudButton>
+        }
         <MudButton Variant="Variant.Filled"
                    Color="Color.Primary"
                    StartIcon="@Icons.Material.Outlined.Save"
                    Disabled="@(string.IsNullOrWhiteSpace(_title) || string.IsNullOrWhiteSpace(_authorName))"
-                   OnClick="Submit">
-            Save
+                   OnClick="() => Submit(asNewCopy: false)">
+            @(AllowSaveAsCopy ? "Update" : "Save")
         </MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
-    public sealed record SaveProjectResult(string Title, string AuthorName, bool IsPublic);
+    public sealed record SaveProjectResult(string Title, string AuthorName, bool IsPublic, bool SaveAsCopy = false);
 
     [CascadingParameter]
     private IMudDialogInstance MudDialog { get; set; } = default!;
@@ -58,6 +69,7 @@
     [Parameter] public string InitialTitle { get; set; } = "Untitled Sprite";
     [Parameter] public string InitialAuthorName { get; set; } = "Classmate";
     [Parameter] public bool InitialIsPublic { get; set; } = true;
+    [Parameter] public bool AllowSaveAsCopy { get; set; }
 
     private string _title = string.Empty;
     private string _authorName = string.Empty;
@@ -70,12 +82,13 @@
         _isPublic = InitialIsPublic;
     }
 
-    private void Submit()
+    private void Submit(bool asNewCopy)
     {
         MudDialog.Close(DialogResult.Ok(new SaveProjectResult(
             _title.Trim(),
             _authorName.Trim(),
-            _isPublic)));
+            _isPublic,
+            asNewCopy)));
     }
 
     private void Cancel() => MudDialog.Cancel();

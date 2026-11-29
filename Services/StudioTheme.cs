@@ -47,7 +47,7 @@ public static class StudioTheme
         },
         LayoutProperties = new LayoutProperties
         {
-            DefaultBorderRadius = "3px",
+            DefaultBorderRadius = "4px",
             DrawerWidthLeft = "240px",
             AppbarHeight = "48px"
         },

@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\Lenovo\\.gemini\\antigravity\\scratch\\Pixcii\\Pixcii.csproj": {}
+    "C:\\Users\\Lenovo\\Pixcii\\Pixcii.csproj": {}
   },
   "projects": {
-    "C:\\Users\\Lenovo\\.gemini\\antigravity\\scratch\\Pixcii\\Pixcii.csproj": {
+    "C:\\Users\\Lenovo\\Pixcii\\Pixcii.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\Lenovo\\.gemini\\antigravity\\scratch\\Pixcii\\Pixcii.csproj",
+        "projectUniqueName": "C:\\Users\\Lenovo\\Pixcii\\Pixcii.csproj",
         "projectName": "Pixcii",
-        "projectPath": "C:\\Users\\Lenovo\\.gemini\\antigravity\\scratch\\Pixcii\\Pixcii.csproj",
+        "projectPath": "C:\\Users\\Lenovo\\Pixcii\\Pixcii.csproj",
         "packagesPath": "C:\\Users\\Lenovo\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\Lenovo\\.gemini\\antigravity\\scratch\\Pixcii\\obj\\",
+        "outputPath": "C:\\Users\\Lenovo\\Pixcii\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Lenovo\\AppData\\Roaming\\NuGet\\NuGet.Config",

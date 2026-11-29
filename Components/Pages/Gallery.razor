@@ -4,15 +4,16 @@
 @implements IDisposable
 @inject ProjectService ProjectService
 @inject NavigationManager Navigation
+@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 
 <PageTitle>Pixcii — Gallery</PageTitle>
 
-<div class="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[#141414]">
+<div class="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[#111111]">
     @* ===================================================================== *@
     @* GALLERY HEADER                                                        *@
     @* ===================================================================== *@
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#2e2e2e] bg-[#1b1b1b] px-6 py-4">
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-[#2d2d2d] bg-[#1b1b1b] px-6 py-4">
         <div class="min-w-0">
             <h1 class="m-0 text-sm font-semibold text-[#eae6df]">Gallery</h1>
             <p class="mt-0.5 text-xs text-[#96928b]">
@@ -21,14 +22,16 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-            <div class="w-44">
-                <MudTextField T="string"
-                              @bind-Value="_remixAuthorName"
-                              Label="Your name"
-                              Variant="Variant.Outlined"
-                              Margin="Margin.Dense"
-                              Placeholder="Classmate" />
+            <div class="px-well flex h-8 items-center gap-2 px-2.5">
+                <span class="text-[11px] text-[#96928b]">Name</span>
+                <input type="text"
+                       @bind="_remixAuthorName"
+                       maxlength="80"
+                       placeholder="Classmate"
+                       class="w-28 border-0 bg-transparent text-xs text-[#eae6df] placeholder-[#5a5752] focus:outline-none" />
             </div>
+
+            <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
 
             <MudButton Variant="Variant.Outlined"
                        Color="Color.Default"
@@ -38,8 +41,8 @@
                 Refresh
             </MudButton>
 
-            <MudButton Variant="Variant.Outlined"
-                       Color="Color.Default"
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
                        Size="Size.Small"
                        StartIcon="@Icons.Material.Outlined.Brush"
                        Href="/studio">
@@ -49,12 +52,12 @@
     </div>
 
     @* Filter Chips *@
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2e2e2e] bg-[#1b1b1b] px-6 py-2">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2d2d2d] bg-[#1b1b1b] px-6 py-2.5">
         <MudChipSet T="string"
                     SelectedValue="_selectedFilter"
                     SelectedValueChanged="OnFilterChanged"
                     SelectionMode="SelectionMode.SingleSelection"
-                    CheckMark="true">
+                    CheckMark="false">
             <MudChip Value="@("All")"
                      Text="All"
                      Color="@(_selectedFilter == "All" ? Color.Primary : Color.Default)"
@@ -90,7 +93,7 @@
         }
         else if (_projects.Count == 0)
         {
-            <div class="mx-auto mt-12 flex max-w-md flex-col items-center gap-3 rounded-[3px] border border-[#2e2e2e] bg-[#1b1b1b] p-6 text-center">
+            <div class="px-panel mx-auto mt-12 flex max-w-md flex-col items-center gap-3 p-6 text-center">
                 <div class="text-sm font-semibold text-[#eae6df]">No public projects yet</div>
                 <p class="text-xs text-[#96928b]">
                     Save an animation in the Studio and turn on Publish to Gallery to show it here.
@@ -102,7 +105,7 @@
         }
         else
         {
-            <div class="grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div class="grid w-full min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 @foreach (var project in _projects)
                 {
                     var orderedFrames = GetOrderedFrames(project);
@@ -110,12 +113,11 @@
                         ? orderedFrames[GetCurrentFrameIndex(project, orderedFrames.Count)]
                         : null;
 
-                    <MudCard @key="project.Id"
-                             Elevation="0"
-                             Class="flex min-w-0 flex-col overflow-hidden rounded-[3px] border border-[#2e2e2e] bg-[#1b1b1b]">
+                    <article @key="project.Id"
+                             class="px-panel flex min-w-0 flex-col overflow-hidden transition-colors duration-150 hover:border-[#3e3e3e]">
 
                         @* Uniform 4:3 Preview Well (12px padding) *@
-                        <div class="pixcii-checkerboard relative flex aspect-[4/3] w-full min-w-0 items-center justify-center overflow-hidden border-b border-[#2e2e2e] p-3">
+                        <div class="pixcii-checkerboard relative flex aspect-[4/3] w-full min-w-0 items-center justify-center overflow-hidden border-b border-[#2d2d2d] p-3">
                             @if (activeFrame is not null && project.Mode == ProjectMode.PixelArt && !string.IsNullOrEmpty(activeFrame.PixelDataBase64))
                             {
                                 <img src="@($"data:image/png;base64,{activeFrame.PixelDataBase64}")"
@@ -126,40 +128,40 @@
                             else if (activeFrame is not null && project.Mode == ProjectMode.Ascii && GetCachedAsciiPreview(activeFrame) is { } ascii)
                             {
                                 var scale = GetAsciiPreviewScale(ascii.Columns, ascii.Rows);
-                                <div class="flex h-full w-full items-center justify-center overflow-hidden rounded-[2px] border border-[#2e2e2e] bg-[#141414]">
+                                <div class="flex h-full w-full items-center justify-center overflow-hidden rounded-[6px] border border-[#2d2d2d] bg-[#141414]">
                                     <pre class="m-0 font-mono leading-[1.1] whitespace-pre select-none"
                                          style="@($"font-size: 10px; transform: scale({scale.ToString("0.###", CultureInfo.InvariantCulture)}); transform-origin: center center;")">@((MarkupString)ascii.ColoredHtml)</pre>
                                 </div>
                             }
                             else
                             {
-                                <div class="flex h-full w-full items-center justify-center overflow-hidden rounded-[2px] border border-[#2e2e2e] bg-[#141414] p-3">
+                                <div class="flex h-full w-full items-center justify-center overflow-hidden rounded-[6px] border border-[#2d2d2d] bg-[#141414] p-3">
                                     <pre class="m-0 text-center font-mono text-[11px] leading-tight text-[#96928b] whitespace-pre select-none">@BuildFallbackAsciiBanner(project)</pre>
                                 </div>
                             }
                         </div>
 
-                        @* Card Body (12px padding) *@
-                        <div class="flex flex-1 flex-col justify-between gap-3 p-3">
+                        @* Card Body (16px padding, clean vertical gaps) *@
+                        <div class="flex flex-1 flex-col justify-between gap-3.5 p-4">
                             <div class="min-w-0">
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="truncate text-sm font-medium text-[#eae6df]" title="@project.Title">
                                         @project.Title
                                     </div>
-                                    <span class="shrink-0 rounded-[2px] border border-[#3d3d3d] bg-[#222222] px-1.5 py-0.5 text-[11px] text-[#96928b]">
+                                    <span class="px-tag shrink-0 border border-[#3e3e3e] bg-[#262626] px-1.5 py-0.5 text-[11px] text-[#96928b]">
                                         @(project.Mode == ProjectMode.Ascii ? "ASCII" : "Pixel")
                                     </span>
                                 </div>
 
-                                <div class="mt-1 flex items-center justify-between gap-2 text-xs text-[#96928b]">
+                                <div class="mt-1.5 flex items-center justify-between gap-2 text-xs text-[#96928b]">
                                     <span class="truncate">@project.AuthorName@(project.RemixedFromId.HasValue ? " · Remix" : "")</span>
-                                    <span class="shrink-0 font-mono text-[11px]">@orderedFrames.Count f · @project.Fps FPS</span>
+                                    <span class="shrink-0 font-mono text-[11px]">@orderedFrames.Count f &middot; @project.Fps FPS</span>
                                 </div>
                             </div>
 
-                            <div class="flex flex-col gap-2">
-                                @* Quiet Reaction Row (MudBlazor SVG icons + mono count; neutral until clicked) *@
-                                <div class="flex items-center gap-1.5">
+                            <div class="flex flex-col gap-2.5">
+                                @* Quiet Reaction Row *@
+                                <div class="flex items-center gap-2">
                                     @foreach (var reaction in _reactionButtons)
                                     {
                                         var count = GetReactionCount(project.Id, reaction.Key);
@@ -167,24 +169,45 @@
                                         <button type="button"
                                                 title="@reaction.Label"
                                                 @onclick="() => ReactAsync(project.Id, reaction.Key)"
-                                                class="@(clicked ? "border-[#e5a030]/70 text-[#e5a030]" : "border-[#2e2e2e] text-[#96928b] hover:border-[#3d3d3d] hover:text-[#eae6df]") px-btn flex flex-1 items-center justify-center gap-1.5 border bg-[#222222] px-2 cursor-pointer">
+                                                class="@(clicked ? "border-[#e5a030]/70 text-[#e5a030]" : "border-[#2d2d2d] text-[#96928b] hover:border-[#3e3e3e] hover:text-[#eae6df]") px-btn flex flex-1 items-center justify-center gap-1.5 border bg-[#212121] px-2 cursor-pointer">
                                             <MudIcon Icon="@reaction.Icon" Size="Size.Small" />
                                             <span class="font-mono text-[11px]">@count</span>
                                         </button>
                                     }
                                 </div>
 
-                                @* Full-Width Secondary Remix Button (turns accent on hover) *@
-                                <button type="button"
-                                        disabled="@(_forkingProjectId == project.Id)"
-                                        @onclick="() => RemixInStudioAsync(project.Id)"
-                                        class="px-btn flex w-full items-center justify-center gap-1.5 border border-[#3d3d3d] bg-[#222222] px-3 text-xs font-medium text-[#eae6df] hover:border-[#e5a030] hover:bg-[#e5a030] hover:text-[#14110b] cursor-pointer">
-                                    <MudIcon Icon="@Icons.Material.Outlined.ForkRight" Size="Size.Small" />
-                                    <span>@(_forkingProjectId == project.Id ? "Opening..." : "Remix")</span>
-                                </button>
+                                @* Card Actions: Remix + Open + Delete *@
+                                <div class="flex items-center gap-2">
+                                    <button type="button"
+                                            disabled="@(_forkingProjectId == project.Id)"
+                                            @onclick="() => RemixInStudioAsync(project.Id)"
+                                            class="px-btn flex flex-1 items-center justify-center gap-1.5 border border-[#3e3e3e] bg-[#262626] px-3 text-xs font-medium text-[#eae6df] hover:border-[#e5a030] hover:bg-[#e5a030] hover:text-[#14110b] cursor-pointer">
+                                        <MudIcon Icon="@Icons.Material.Outlined.ForkRight" Size="Size.Small" />
+                                        <span>@(_forkingProjectId == project.Id ? "Opening..." : "Remix")</span>
+                                    </button>
+
+                                    <MudTooltip Text="Open in Studio">
+                                        <button type="button"
+                                                aria-label="@($"Open {project.Title} in Studio")"
+                                                @onclick="() => OpenInStudio(project.Id)"
+                                                class="px-btn flex h-8 w-8 shrink-0 items-center justify-center border border-[#3e3e3e] bg-[#262626] text-[#96928b] hover:border-[#505050] hover:bg-[#2e2e2e] hover:text-[#eae6df] cursor-pointer">
+                                            <MudIcon Icon="@Icons.Material.Outlined.OpenInNew" Size="Size.Small" />
+                                        </button>
+                                    </MudTooltip>
+
+                                    <MudTooltip Text="Delete project">
+                                        <button type="button"
+                                                aria-label="@($"Delete {project.Title}")"
+                                                disabled="@(_deletingProjectId == project.Id)"
+                                                @onclick="() => DeleteProjectWithConfirmAsync(project)"
+                                                class="px-btn flex h-8 w-8 shrink-0 items-center justify-center border border-[#3e3e3e] bg-[#262626] text-[#96928b] hover:border-[#c95a52]/70 hover:bg-[#c95a52]/15 hover:text-[#e07a72] cursor-pointer">
+                                            <MudIcon Icon="@Icons.Material.Outlined.DeleteOutline" Size="Size.Small" />
+                                        </button>
+                                    </MudTooltip>
+                                </div>
                             </div>
                         </div>
-                    </MudCard>
+                    </article>
                 }
             </div>
         }
@@ -210,6 +233,7 @@
     private string _remixAuthorName = "Classmate";
     private bool _isLoading = true;
     private Guid? _forkingProjectId;
+    private Guid? _deletingProjectId;
 
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private CancellationTokenSource? _previewLoopCts;
@@ -308,6 +332,8 @@
         }
     }
 
+    private void OpenInStudio(Guid projectId) => Navigation.NavigateTo($"/studio/{projectId}");
+
     private async Task RemixInStudioAsync(Guid projectId)
     {
         _forkingProjectId = projectId;
@@ -323,6 +349,59 @@
         {
             Snackbar.Add($"Failed to remix project: {ex.Message}", Severity.Error);
             _forkingProjectId = null;
+        }
+    }
+
+    private async Task DeleteProjectWithConfirmAsync(StudioProject project)
+    {
+        var frameCount = GetOrderedFrames(project).Count;
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.Title, $"Delete \"{project.Title}\"?" },
+            { x => x.Message, "Are you sure you want to permanently delete this project from the Gallery?" },
+            { x => x.Detail, $"{frameCount} {(frameCount == 1 ? "frame" : "frames")} and all reactions will be removed. Remixes will be preserved." },
+            { x => x.ConfirmText, "Delete project" },
+            { x => x.IsDestructive, true }
+        };
+
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            FullWidth = true
+        };
+
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Delete project", parameters, options);
+        var result = await dialog.Result;
+        if (result is not { Canceled: false, Data: true })
+        {
+            return;
+        }
+
+        _deletingProjectId = project.Id;
+        StateHasChanged();
+
+        try
+        {
+            var deleted = await ProjectService.DeleteProjectAsync(project.Id);
+            if (deleted)
+            {
+                Snackbar.Add($"Deleted \"{project.Title}\".", Severity.Info);
+                await LoadGalleryAsync();
+            }
+            else
+            {
+                Snackbar.Add("Project was already removed.", Severity.Warning);
+                await LoadGalleryAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to delete project: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _deletingProjectId = null;
         }
     }
 
