@@ -27,7 +27,10 @@ public sealed record RecoveryDraft(
     string? CanvasAsciiJson,
     string? CanvasPixelJson,
     List<RecoveryFrameDto> Frames,
-    DateTime SavedAtUtc
+    DateTime SavedAtUtc,
+    bool LightBackground = false,
+    double FontAspectRatio = 0.50,
+    bool EdgeAware = false
 );
 
 /// <summary>
@@ -262,7 +265,10 @@ public sealed class AutosaveService : IDisposable
             draft.PaletteName,
             sourceBytes: null,
             sourceFileName: $"{draft.ProjectName} (recovered)",
-            asciiColorMode: draft.AsciiColorMode);
+            asciiColorMode: draft.AsciiColorMode,
+            lightBackground: draft.LightBackground,
+            fontAspectRatio: draft.FontAspectRatio,
+            edgeAware: draft.EdgeAware);
 
         var frames = draft.Frames
             .OrderBy(f => f.OrderIndex)
@@ -338,7 +344,10 @@ public sealed class AutosaveService : IDisposable
             CanvasAsciiJson: canvasAsciiJson,
             CanvasPixelJson: canvasPixelJson,
             Frames: frames,
-            SavedAtUtc: DateTime.UtcNow);
+            SavedAtUtc: DateTime.UtcNow,
+            LightBackground: _conversionService.LightBackground,
+            FontAspectRatio: _conversionService.FontAspectRatio,
+            EdgeAware: _conversionService.EdgeAware);
     }
 
     private List<ArtFrame> BuildFramesForPersistence()

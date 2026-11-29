@@ -40,8 +40,8 @@ public sealed class AnimationFxService
                 _ => CloneAsciiGrid(source.Grid)
             };
 
-            var (plain, html) = MediaConversionService.BuildAsciiTextAndHtml(mutatedGrid, colorMode);
-            var frameResult = new AsciiResult(source.Columns, source.Rows, plain, html, mutatedGrid);
+            var (plain, html) = MediaConversionService.BuildAsciiTextAndHtml(mutatedGrid, colorMode, source.LightBackground);
+            var frameResult = new AsciiResult(source.Columns, source.Rows, plain, html, mutatedGrid, source.LightBackground);
             frames.Add(FrameSerialization.ToArtFrame(frameResult, f, durationMs));
         }
 

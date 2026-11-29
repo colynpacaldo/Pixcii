@@ -1,9 +1,10 @@
 @using System.Globalization
-@implements IDisposable
+@implements IAsyncDisposable
 @inject StudioStateService StudioState
 @inject StudioConversionService Conversion
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 
 <aside class="px-panel w-full shrink-0 overflow-y-auto lg:h-full lg:w-[308px]">
     <div class="flex flex-col gap-3.5 p-3.5">
@@ -28,6 +29,21 @@
             @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
             {
                 <div class="flex flex-col gap-3 pt-1">
+                    <div class="flex flex-col gap-1.5">
+                        <span class="text-[11px] font-medium text-[#96928b]">Presets</span>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            @foreach (var preset in _quickPresets)
+                            {
+                                var active = Conversion.ActivePreset == preset.Preset;
+                                <button type="button"
+                                        @onclick="() => ApplyPresetAsync(preset.Preset)"
+                                        class="@(active ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#262626] text-[#eae6df] hover:bg-[#2e2e2e]") px-control h-8 rounded-[4px] border px-2 text-xs font-medium transition-colors duration-150 cursor-pointer">
+                                    @preset.Label
+                                </button>
+                            }
+                        </div>
+                    </div>
+
                     <MudSelect T="string"
                                Label="Character ramp"
                                Variant="Variant.Outlined"
@@ -62,6 +78,32 @@
                         <MudSelectItem Value="AsciiColorMode.MatrixGreen">Phosphor green</MudSelectItem>
                         <MudSelectItem Value="AsciiColorMode.Monochrome">Monochrome</MudSelectItem>
                     </MudSelect>
+
+                    <div class="flex flex-col gap-1.5">
+                        <div class="flex items-center justify-between text-[11px] text-[#96928b]">
+                            <span>Output background</span>
+                            <span>@(Conversion.LightBackground ? "Auto-inverted" : "Dark")</span>
+                        </div>
+                        <MudToggleGroup T="bool"
+                                        Value="Conversion.LightBackground"
+                                        ValueChanged="OnLightBackgroundChanged"
+                                        Color="Color.Primary"
+                                        CheckMark="false"
+                                        FixedContent="true"
+                                        Outlined="true"
+                                        SelectionMode="SelectionMode.SingleSelection"
+                                        Class="w-full">
+                            <MudToggleItem Value="false" Text="Dark" />
+                            <MudToggleItem Value="true" Text="Light" />
+                        </MudToggleGroup>
+                    </div>
+
+                    <MudSwitch T="bool"
+                               Value="Conversion.EdgeAware"
+                               ValueChanged="OnEdgeAwareChanged"
+                               Color="Color.Primary"
+                               Label="Edge-aware (/ \ | -)"
+                               Size="Size.Small" />
                 </div>
             }
             else
@@ -106,8 +148,8 @@
             }
         </div>
 
-        @* Group 2: Source Image *@
-        <div class="px-well flex flex-col gap-3 p-3.5">
+        @* Group 2: Source Image (Upload, Drop, Paste, URL) *@
+        <div @ref="_dropZoneRef" class="px-well flex flex-col gap-3 p-3.5 transition-colors duration-150">
             <div class="flex items-center justify-between">
                 <span class="text-sm font-semibold text-[#eae6df]">Source image</span>
                 <span class="font-mono text-[11px] text-[#96928b]">Max 5 MB</span>
@@ -123,28 +165,40 @@
                                FullWidth="true"
                                StartIcon="@Icons.Material.Outlined.UploadFile"
                                OnClick="@fileUpload.OpenFilePickerAsync">
-                        Upload PNG / JPG / WebP
+                        Upload or drop image
                     </MudButton>
                 </CustomContent>
             </MudFileUpload>
+
+            <div class="flex items-center gap-1.5">
+                <input type="url"
+                       @bind="_imageUrl"
+                       @bind:event="oninput"
+                       @onkeydown="OnUrlKeyDownAsync"
+                       placeholder="https://... image URL"
+                       class="px-control h-8 min-w-0 flex-1 rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-2.5 text-xs text-[#eae6df] placeholder-[#5a5752] focus:outline-none" />
+                <button type="button"
+                        disabled="@(Conversion.IsFetchingUrl || string.IsNullOrWhiteSpace(_imageUrl))"
+                        @onclick="LoadFromUrlAsync"
+                        class="px-btn shrink-0 border border-[#3e3e3e] bg-[#262626] px-2.5 text-xs text-[#eae6df] hover:bg-[#2e2e2e] cursor-pointer">
+                    @(Conversion.IsFetchingUrl ? "..." : "Load")
+                </button>
+            </div>
 
             <div class="flex items-center justify-between gap-2 rounded-[4px] border border-[#2d2d2d] bg-[#181818] px-3 py-2">
                 <div class="min-w-0 flex-1">
                     <div class="truncate text-xs text-[#eae6df]" title="@Conversion.SourceFileName">
                         @Conversion.SourceFileName
                     </div>
-                    @if (Conversion.SourceBytes is null)
-                    {
-                        <div class="mt-0.5 text-[11px] text-[#96928b]">
-                            Upload an image to adjust sliders
-                        </div>
-                    }
+                    <div class="mt-0.5 text-[11px] text-[#96928b]">
+                        @(Conversion.SourceBytes is null ? "Upload, drop, paste, or enter URL" : "Ctrl+V or drop to replace")
+                    </div>
                 </div>
                 <MudButton Variant="Variant.Text"
                            Color="Color.Default"
                            Size="Size.Small"
                            OnClick="LoadSampleImageAsync">
-                    Load sample
+                    Sample
                 </MudButton>
             </div>
         </div>
@@ -176,6 +230,20 @@
                                Min="16"
                                Max="160"
                                Step="4"
+                               Color="Color.Primary" />
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <div class="flex justify-between text-xs text-[#eae6df]">
+                        <span>Font aspect ratio</span>
+                        <span class="font-mono text-[11px] text-[#96928b]">@Conversion.FontAspectRatio.ToString("0.00", CultureInfo.InvariantCulture)</span>
+                    </div>
+                    <MudSlider T="double"
+                               Value="Conversion.FontAspectRatio"
+                               ValueChanged="OnFontAspectRatioChanged"
+                               Min="0.35"
+                               Max="1.00"
+                               Step="0.05"
                                Color="Color.Primary" />
                 </div>
             }
@@ -236,12 +304,64 @@
 
 @code {
     private const long MaxUploadSizeBytes = 5 * 1024 * 1024;
+
+    private static readonly (AsciiQuickPreset Preset, string Label)[] _quickPresets =
+    [
+        (AsciiQuickPreset.Terminal, "Terminal"),
+        (AsciiQuickPreset.Newsprint, "Newsprint"),
+        (AsciiQuickPreset.Matrix, "Matrix"),
+        (AsciiQuickPreset.Blocks, "Blocks")
+    ];
+
+    private ElementReference _dropZoneRef;
+    private DotNetObjectReference<StudioInspector>? _dotNetRef;
+    private bool _inputAttached;
+    private string _imageUrl = string.Empty;
     private string? _lastReportedError;
 
     protected override void OnInitialized()
     {
         StudioState.OnChange += HandleChanged;
         Conversion.OnChange += HandleConversionChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_inputAttached)
+        {
+            _dotNetRef ??= DotNetObjectReference.Create(this);
+            try
+            {
+                await JS.InvokeVoidAsync("pixciiInput.attach", _dropZoneRef, _dotNetRef);
+                _inputAttached = true;
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (TaskCanceledException)
+            {
+            }
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnExternalImageBytes(byte[] bytes, string fileName)
+    {
+        try
+        {
+            await Conversion.LoadUploadedImageAsync(bytes, fileName);
+            Snackbar.Add($"Loaded {fileName}.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to load image: {ex.Message}", Severity.Error);
+        }
+    }
+
+    [JSInvokable]
+    public void OnExternalImageError(string message)
+    {
+        Snackbar.Add(message, Severity.Warning);
     }
 
     private async Task OnModeChangedAsync(ProjectMode mode)
@@ -281,6 +401,37 @@
         await Conversion.SwitchModeAsync(mode);
     }
 
+    private async Task ApplyPresetAsync(AsciiQuickPreset preset)
+    {
+        if (StudioState.CurrentProjectMode != ProjectMode.Ascii && StudioState.Frames.Count > 0)
+        {
+            var parameters = new DialogParameters<ConfirmDialog>
+            {
+                { x => x.Title, "Switch to ASCII and clear timeline?" },
+                { x => x.Message, $"Applying the {preset} preset switches to ASCII mode and clears your {StudioState.Frames.Count} pixel timeline {(StudioState.Frames.Count == 1 ? "frame" : "frames")}." },
+                { x => x.Detail, "ASCII and Pixel art frames cannot be mixed in the same timeline." },
+                { x => x.ConfirmText, "Apply preset" },
+                { x => x.IsDestructive, true }
+            };
+
+            var options = new DialogOptions
+            {
+                CloseOnEscapeKey = true,
+                MaxWidth = MaxWidth.ExtraSmall,
+                FullWidth = true
+            };
+
+            var dialog = await DialogService.ShowAsync<ConfirmDialog>("Switch to ASCII?", parameters, options);
+            var result = await dialog.Result;
+            if (result is not { Canceled: false, Data: true })
+            {
+                return;
+            }
+        }
+
+        await Conversion.ApplyPresetAsync(preset);
+    }
+
     private async Task OnFileUploadedAsync(IBrowserFile? file)
     {
         if (file is null)
@@ -307,14 +458,44 @@
         }
     }
 
+    private async Task LoadFromUrlAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_imageUrl))
+        {
+            return;
+        }
+
+        try
+        {
+            await Conversion.LoadFromUrlAsync(_imageUrl);
+            Snackbar.Add("Loaded image from URL.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to load URL: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private Task OnUrlKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            return LoadFromUrlAsync();
+        }
+        return Task.CompletedTask;
+    }
+
     private Task LoadSampleImageAsync() => Conversion.LoadSampleImageAsync();
     private Task ResetAdjustmentsAsync() => Conversion.ResetAdjustmentsAsync();
 
     private void OnAsciiWidthChanged(int value) => Conversion.SetAsciiWidth(value);
+    private void OnFontAspectRatioChanged(double value) => Conversion.SetFontAspectRatio(value);
     private void OnPixelGridSizeChanged(int value) => Conversion.SetPixelGridSize(value);
     private void OnBrightnessChanged(float value) => Conversion.SetBrightness(value);
     private void OnContrastChanged(float value) => Conversion.SetContrast(value);
     private void OnInvertChanged(bool value) => Conversion.SetInvertBrightness(value);
+    private void OnLightBackgroundChanged(bool value) => Conversion.SetLightBackground(value);
+    private void OnEdgeAwareChanged(bool value) => Conversion.SetEdgeAware(value);
     private void OnRampPresetChanged(string preset) => Conversion.SetRampPreset(preset);
     private void OnCustomRampChanged(string value) => Conversion.SetCustomRamp(value);
     private void OnAsciiColorModeChanged(AsciiColorMode mode) => Conversion.SetAsciiColorMode(mode);
@@ -347,9 +528,25 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         StudioState.OnChange -= HandleChanged;
         Conversion.OnChange -= HandleConversionChanged;
+
+        if (_inputAttached)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("pixciiInput.dispose", _dropZoneRef);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (TaskCanceledException)
+            {
+            }
+        }
+
+        _dotNetRef?.Dispose();
     }
 }

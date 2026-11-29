@@ -9,6 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 // Add Blazor Interactive Server services.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddHttpClient();
 
 // Register MudBlazor UI services.
 builder.Services.AddMudServices();

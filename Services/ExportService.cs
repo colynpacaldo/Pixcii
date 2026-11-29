@@ -62,7 +62,10 @@ public sealed class ExportService
             foreach (var frame in frames)
             {
                 ct.ThrowIfCancellationRequested();
-                var img = RasterizeFrame(frame, mode, scale, transparentBackground ? null : "#141414");
+                var defaultBg = mode == ProjectMode.Ascii && IsLightAsciiFrame(frame)
+                    ? "#F5F2EB"
+                    : "#141414";
+                var img = RasterizeFrame(frame, mode, scale, transparentBackground ? null : defaultBg);
                 var delayCs = frame.DurationMs > 0
                     ? Math.Max(2, (int)Math.Round(frame.DurationMs / 10.0))
                     : defaultDelayCentiseconds;
@@ -183,6 +186,21 @@ public sealed class ExportService
                 img.Dispose();
             }
         }
+    }
+
+    public async Task<byte[]> ExportFramePngAsync(
+        ArtFrame frame,
+        ProjectMode mode,
+        int pixelScale = 4,
+        string? backgroundHex = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(frame);
+        var scale = Math.Clamp(pixelScale, 1, 16);
+        using var img = RasterizeFrame(frame, mode, scale, backgroundHex);
+        await using var ms = new MemoryStream();
+        await img.SaveAsPngAsync(ms, ct);
+        return ms.ToArray();
     }
 
     // -------------------------------------------------------------------------
@@ -307,6 +325,11 @@ public sealed class ExportService
     {
         var delayMs = Math.Max(40, 1000 / Math.Clamp(fps, 1, 24));
         var safeTitle = WebUtility.HtmlEncode(projectTitle);
+        var isLight = frames.Count > 0 && IsLightAsciiFrame(frames[0]);
+        var bodyBg = isLight ? "#F5F2EB" : "#141414";
+        var bodyFg = isLight ? "#181818" : "#EAE6DF";
+        var stageBg = isLight ? "#ECE8DF" : "#1B1B1B";
+        var stageBorder = isLight ? "#D0C9BC" : "#2E2E2E";
 
         var sb = new StringBuilder();
         sb.AppendLine("<!DOCTYPE html>");
@@ -315,8 +338,8 @@ public sealed class ExportService
         sb.AppendLine("  <meta charset=\"utf-8\" />");
         sb.AppendLine($"  <title>{safeTitle} — Pixcii Export</title>");
         sb.AppendLine("  <style>");
-        sb.AppendLine("    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #141414; color: #eae6df; font-family: 'JetBrains Mono', ui-monospace, monospace; }");
-        sb.AppendLine("    .stage { padding: 24px; border-radius: 6px; border: 1px solid #2e2e2e; background: #1b1b1b; }");
+        sb.AppendLine($"    body {{ margin: 0; min-height: 100vh; display: grid; place-items: center; background: {bodyBg}; color: {bodyFg}; font-family: 'JetBrains Mono', ui-monospace, monospace; }}");
+        sb.AppendLine($"    .stage {{ padding: 24px; border-radius: 6px; border: 1px solid {stageBorder}; background: {stageBg}; }}");
         sb.AppendLine("    pre { margin: 0; font-size: 12px; line-height: 1.15; white-space: pre; }");
         sb.AppendLine("    .frame { display: none; }");
         sb.AppendLine("    .frame.active { display: block; }");
@@ -448,7 +471,7 @@ public sealed class ExportService
         var cellH = GlyphCellHeight * cellScale;
 
         var bg = string.IsNullOrWhiteSpace(backgroundHex)
-            ? new Rgba32(20, 20, 20, 255)
+            ? (parsed?.LightBackground == true ? new Rgba32(245, 242, 235, 255) : new Rgba32(20, 20, 20, 255))
             : MediaConversionService.ParseHexColor(backgroundHex);
 
         var image = new Image<Rgba32>(cols * cellW, rows * cellH, bg);
@@ -476,6 +499,14 @@ public sealed class ExportService
         });
 
         return image;
+    }
+
+    private static bool IsLightAsciiFrame(ArtFrame frame)
+    {
+        var parsed = FrameSerialization.DeserializeAscii(
+            frame.AsciiContent,
+            MediaConversionService.BuildAsciiTextAndHtml);
+        return parsed?.LightBackground == true;
     }
 
     private static string ExtractPlainText(ArtFrame frame)

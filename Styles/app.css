@@ -64,6 +64,11 @@
     opacity: 0.45;
     cursor: not-allowed;
   }
+
+  .pixcii-drop-active {
+    border-color: var(--px-accent) !important;
+    background-color: rgba(229, 160, 48, 0.08) !important;
+  }
 }
 
 /* Concentric shape hierarchy tokens (unlayered so they beat MudBlazor defaults) */

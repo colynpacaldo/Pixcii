@@ -22,7 +22,12 @@
         }
         else
         {
-            <MudTabs Elevation="0" Rounded="false" ApplyEffectsToContainer="true" TabPanelsClass="pt-4">
+            <MudTabs Elevation="0"
+                     Rounded="false"
+                     ApplyEffectsToContainer="true"
+                     TabPanelsClass="pt-4"
+                     ActivePanelIndex="_activeTabIndex"
+                     ActivePanelIndexChanged="OnActiveTabChangedAsync">
                 <MudTabPanel Text="Animated GIF" Icon="@Icons.Material.Outlined.Gif">
                     <div class="flex flex-col gap-4">
                         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -174,6 +179,130 @@
                         <pre class="max-h-64 overflow-auto rounded-[6px] border border-[#2d2d2d] bg-[#141414] p-3 font-mono text-[11px] leading-relaxed text-[#eae6df] whitespace-pre">@_generatedCodeText</pre>
                     </div>
                 </MudTabPanel>
+
+                <MudTabPanel Text="PNG Image" Icon="@Icons.Material.Outlined.Image">
+                    <div class="flex flex-col gap-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                @if (_frames.Count > 1)
+                                {
+                                    <div class="w-32">
+                                        <MudSelect T="int"
+                                                   Label="Frame"
+                                                   Variant="Variant.Outlined"
+                                                   Margin="Margin.Dense"
+                                                   Value="_pngFrameIndex"
+                                                   ValueChanged="OnPngFrameChangedAsync">
+                                            @for (var i = 0; i < _frames.Count; i++)
+                                            {
+                                                var idx = i;
+                                                <MudSelectItem Value="@idx">#@((idx + 1).ToString("D2"))</MudSelectItem>
+                                            }
+                                        </MudSelect>
+                                    </div>
+                                }
+
+                                <div class="w-40">
+                                    <MudSelect T="string"
+                                               Label="Background"
+                                               Variant="Variant.Outlined"
+                                               Margin="Margin.Dense"
+                                               Value="_pngBgMode"
+                                               ValueChanged="OnPngBgModeChangedAsync">
+                                        <MudSelectItem Value="@("dark")">Dark (#141414)</MudSelectItem>
+                                        <MudSelectItem Value="@("light")">Light (#F5F2EB)</MudSelectItem>
+                                        <MudSelectItem Value="@("transparent")">Transparent</MudSelectItem>
+                                        <MudSelectItem Value="@("custom")">Custom</MudSelectItem>
+                                    </MudSelect>
+                                </div>
+
+                                @if (_pngBgMode == "custom")
+                                {
+                                    <label class="px-well flex h-10 cursor-pointer items-center gap-2 px-2.5">
+                                        <input type="color"
+                                               value="@_pngCustomBg"
+                                               @oninput="OnPngCustomBgInputAsync"
+                                               class="h-6 w-6 cursor-pointer rounded-[2px] border border-[#3e3e3e] bg-transparent p-0" />
+                                        <span class="font-mono text-[11px] text-[#eae6df]">@_pngCustomBg</span>
+                                    </label>
+                                }
+
+                                @if (_mode == ProjectMode.Ascii)
+                                {
+                                    <div class="w-44">
+                                        <MudSelect T="string"
+                                                   Label="Font"
+                                                   Variant="Variant.Outlined"
+                                                   Margin="Margin.Dense"
+                                                   Value="_pngFontFamily"
+                                                   ValueChanged="OnPngFontChangedAsync">
+                                            <MudSelectItem Value="@("'JetBrains Mono', ui-monospace, monospace")">JetBrains Mono</MudSelectItem>
+                                            <MudSelectItem Value="@("'Cascadia Code', ui-monospace, monospace")">Cascadia Code</MudSelectItem>
+                                            <MudSelectItem Value="@("Consolas, ui-monospace, monospace")">Consolas</MudSelectItem>
+                                            <MudSelectItem Value="@("'Courier New', monospace")">Courier New</MudSelectItem>
+                                            <MudSelectItem Value="@("ui-monospace, SFMono-Regular, Menlo, monospace")">System monospace</MudSelectItem>
+                                        </MudSelect>
+                                    </div>
+
+                                    <div class="w-32">
+                                        <MudSelect T="int"
+                                                   Label="Size"
+                                                   Variant="Variant.Outlined"
+                                                   Margin="Margin.Dense"
+                                                   Value="_pngFontSizePx"
+                                                   ValueChanged="OnPngFontSizeChangedAsync">
+                                            <MudSelectItem Value="12">12 px</MudSelectItem>
+                                            <MudSelectItem Value="16">16 px</MudSelectItem>
+                                            <MudSelectItem Value="20">20 px</MudSelectItem>
+                                            <MudSelectItem Value="28">28 px</MudSelectItem>
+                                        </MudSelect>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="w-32">
+                                        <MudSelect T="int"
+                                                   Label="Scale"
+                                                   Variant="Variant.Outlined"
+                                                   Margin="Margin.Dense"
+                                                   Value="_pngPixelScale"
+                                                   ValueChanged="OnPngPixelScaleChangedAsync">
+                                            <MudSelectItem Value="1">1&times;</MudSelectItem>
+                                            <MudSelectItem Value="2">2&times;</MudSelectItem>
+                                            <MudSelectItem Value="4">4&times;</MudSelectItem>
+                                            <MudSelectItem Value="8">8&times;</MudSelectItem>
+                                        </MudSelect>
+                                    </div>
+                                }
+                            </div>
+
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       StartIcon="@Icons.Material.Outlined.Download"
+                                       OnClick="DownloadSinglePngAsync">
+                                Download .png
+                            </MudButton>
+                        </div>
+
+                        <div class="pixcii-checkerboard flex h-60 items-center justify-center overflow-auto rounded-[6px] border border-[#2d2d2d] p-3">
+                            @if (_mode == ProjectMode.Ascii)
+                            {
+                                <canvas @ref="_asciiPngCanvasRef" class="max-h-52 max-w-full object-contain"></canvas>
+                            }
+                            else if (_isBuildingSinglePng)
+                            {
+                                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                            }
+                            else if (!string.IsNullOrEmpty(_singlePngPreviewUrl))
+                            {
+                                <img src="@_singlePngPreviewUrl"
+                                     alt="PNG frame preview"
+                                     class="pixelated max-h-52 max-w-full object-contain"
+                                     style="image-rendering: pixelated;" />
+                            }
+                        </div>
+                    </div>
+                </MudTabPanel>
             </MudTabs>
         }
     </DialogContent>
@@ -206,6 +335,20 @@
     private string _codeFormat = "json";
     private string _generatedCodeText = string.Empty;
 
+    private const int PngTabIndex = 3;
+    private int _activeTabIndex;
+    private ElementReference _asciiPngCanvasRef;
+    private int _pngFrameIndex;
+    private string _pngBgMode = "dark";
+    private string _pngCustomBg = "#141414";
+    private string _pngFontFamily = "'JetBrains Mono', ui-monospace, monospace";
+    private int _pngFontSizePx = 16;
+    private int _pngPixelScale = 4;
+    private bool _pngPreviewNeedsRender;
+    private bool _isBuildingSinglePng;
+    private byte[]? _singlePngBytes;
+    private string? _singlePngPreviewUrl;
+
     protected override async Task OnInitializedAsync()
     {
         _mode = StudioState.CurrentProjectMode;
@@ -232,8 +375,29 @@
 
         if (_frames.Count > 0)
         {
+            _pngFrameIndex = StudioState.ActiveFrameIndex >= 0
+                ? Math.Clamp(StudioState.ActiveFrameIndex, 0, _frames.Count - 1)
+                : 0;
+            if (_mode == ProjectMode.Ascii && StudioState.CurrentAscii?.LightBackground == true)
+            {
+                _pngBgMode = "light";
+            }
+            else if (_mode == ProjectMode.PixelArt)
+            {
+                _pngBgMode = "transparent";
+            }
+
             RefreshCodeSnippet();
-            await Task.WhenAll(RebuildGifAsync(), RebuildSpritesheetAsync());
+            await Task.WhenAll(RebuildGifAsync(), RebuildSpritesheetAsync(), RebuildSinglePngIfPixelAsync());
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_mode == ProjectMode.Ascii && _frames.Count > 0 && _activeTabIndex == PngTabIndex && _pngPreviewNeedsRender)
+        {
+            _pngPreviewNeedsRender = false;
+            await RenderAsciiPngPreviewAsync();
         }
     }
 
@@ -361,4 +525,183 @@
     }
 
     private void CloseDialog() => MudDialog.Close();
+
+    private async Task OnActiveTabChangedAsync(int index)
+    {
+        _activeTabIndex = index;
+        if (index == PngTabIndex && _mode == ProjectMode.Ascii)
+        {
+            _pngPreviewNeedsRender = true;
+        }
+        else if (index == PngTabIndex && _mode == ProjectMode.PixelArt && _singlePngBytes is null)
+        {
+            await RebuildSinglePngIfPixelAsync();
+        }
+    }
+
+    private string? ResolvePngBackgroundHex() => _pngBgMode switch
+    {
+        "light" => "#F5F2EB",
+        "transparent" => null,
+        "custom" => _pngCustomBg,
+        _ => "#141414"
+    };
+
+    private Task OnPngFrameChangedAsync(int index)
+    {
+        _pngFrameIndex = Math.Clamp(index, 0, Math.Max(0, _frames.Count - 1));
+        return RefreshPngExportAsync();
+    }
+
+    private Task OnPngBgModeChangedAsync(string mode)
+    {
+        _pngBgMode = mode;
+        return RefreshPngExportAsync();
+    }
+
+    private Task OnPngCustomBgInputAsync(ChangeEventArgs e)
+    {
+        var hex = e.Value?.ToString();
+        if (!string.IsNullOrWhiteSpace(hex))
+        {
+            _pngCustomBg = hex.ToUpperInvariant();
+            return RefreshPngExportAsync();
+        }
+        return Task.CompletedTask;
+    }
+
+    private Task OnPngFontChangedAsync(string fontFamily)
+    {
+        _pngFontFamily = fontFamily;
+        return RefreshPngExportAsync();
+    }
+
+    private Task OnPngFontSizeChangedAsync(int fontSizePx)
+    {
+        _pngFontSizePx = fontSizePx;
+        return RefreshPngExportAsync();
+    }
+
+    private Task OnPngPixelScaleChangedAsync(int scale)
+    {
+        _pngPixelScale = scale;
+        return RebuildSinglePngIfPixelAsync();
+    }
+
+    private async Task RefreshPngExportAsync()
+    {
+        if (_mode == ProjectMode.Ascii)
+        {
+            _pngPreviewNeedsRender = true;
+            if (_activeTabIndex == PngTabIndex)
+            {
+                await RenderAsciiPngPreviewAsync();
+                _pngPreviewNeedsRender = false;
+            }
+        }
+        else
+        {
+            await RebuildSinglePngIfPixelAsync();
+        }
+    }
+
+    private async Task RenderAsciiPngPreviewAsync()
+    {
+        if (_frames.Count == 0 || _mode != ProjectMode.Ascii)
+        {
+            return;
+        }
+
+        var frame = _frames[Math.Clamp(_pngFrameIndex, 0, _frames.Count - 1)];
+        var parsed = FrameSerialization.DeserializeAscii(
+            frame.AsciiContent,
+            MediaConversionService.BuildAsciiTextAndHtml);
+        if (parsed is null)
+        {
+            return;
+        }
+
+        var total = parsed.Rows * parsed.Columns;
+        var glyphs = new string[total];
+        var colors = new string[total];
+        var idx = 0;
+        for (var r = 0; r < parsed.Rows; r++)
+        {
+            for (var c = 0; c < parsed.Columns; c++)
+            {
+                var cell = parsed.Grid[r, c];
+                glyphs[idx] = cell.Glyph.ToString();
+                colors[idx] = cell.HexColor;
+                idx++;
+            }
+        }
+
+        try
+        {
+            await JS.InvokeVoidAsync("pixciiCanvas.renderAsciiExportPreview", _asciiPngCanvasRef, new
+            {
+                cols = parsed.Columns,
+                rows = parsed.Rows,
+                glyphs,
+                colors,
+                fontFamily = _pngFontFamily,
+                fontSizePx = _pngFontSizePx,
+                backgroundHex = ResolvePngBackgroundHex()
+            });
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    private async Task RebuildSinglePngIfPixelAsync()
+    {
+        if (_mode != ProjectMode.PixelArt || _frames.Count == 0)
+        {
+            return;
+        }
+
+        _isBuildingSinglePng = true;
+        StateHasChanged();
+
+        try
+        {
+            var frame = _frames[Math.Clamp(_pngFrameIndex, 0, _frames.Count - 1)];
+            var bgHex = ResolvePngBackgroundHex();
+            var bytes = await Task.Run(() =>
+                ExportService.ExportFramePngAsync(frame, _mode, _pngPixelScale, bgHex));
+            _singlePngBytes = bytes;
+            _singlePngPreviewUrl = $"data:image/png;base64,{Convert.ToBase64String(bytes)}";
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"PNG export error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isBuildingSinglePng = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task DownloadSinglePngAsync()
+    {
+        if (_mode == ProjectMode.Ascii)
+        {
+            await RenderAsciiPngPreviewAsync();
+            var exported = await JS.InvokeAsync<bool>("pixciiCanvas.exportAsciiPng", _asciiPngCanvasRef, $"{_baseFileName}.png");
+            if (exported)
+            {
+                Snackbar.Add($"Downloaded {_baseFileName}.png", Severity.Success);
+            }
+            return;
+        }
+
+        if (_singlePngBytes is null) return;
+        await JS.InvokeVoidAsync("pixciiDownload.saveBytes", $"{_baseFileName}.png", "image/png", _singlePngBytes);
+        Snackbar.Add($"Downloaded {_baseFileName}.png", Severity.Success);
+    }
 }

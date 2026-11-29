@@ -155,7 +155,13 @@
         @if (HasActiveCanvas)
         {
             var isAscii = StudioState.CurrentProjectMode == ProjectMode.Ascii;
-            <div class="@(isAscii ? "bg-[#141414] p-4" : "pixcii-checkerboard") relative m-auto shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e]">
+            var isLightAscii = isAscii && (StudioState.CurrentAscii?.LightBackground ?? Conversion.LightBackground);
+            var wrapperClass = isLightAscii
+                ? "bg-[#F5F2EB] p-4"
+                : isAscii
+                    ? "bg-[#141414] p-4"
+                    : "pixcii-checkerboard";
+            <div class="@wrapperClass relative m-auto shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e]">
                 <canvas @ref="_canvasRef" class="block touch-none select-none"></canvas>
             </div>
         }
@@ -312,6 +318,7 @@
                 fontSizePx = _asciiFontSizePx,
                 zoomPercent = StudioState.ZoomPercent,
                 editable = StudioState.QuickPaintEnabled,
+                lightBackground = ascii.LightBackground,
                 tool = MapToolName(StudioState.ActiveTool),
                 primaryColor = StudioState.PrimaryColor,
                 activeGlyph = StudioState.ActiveAsciiGlyph.ToString()
@@ -336,6 +343,7 @@
                 fontSizePx = _asciiFontSizePx,
                 zoomPercent = StudioState.ZoomPercent,
                 editable = StudioState.QuickPaintEnabled,
+                lightBackground = false,
                 tool = MapToolName(StudioState.ActiveTool),
                 primaryColor = StudioState.PrimaryColor,
                 activeGlyph = "@"

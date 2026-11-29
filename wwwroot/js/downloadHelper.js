@@ -73,3 +73,106 @@ window.pixciiStorage = {
         }
     }
 };
+
+window.pixciiInput = (() => {
+    const bindings = new WeakMap();
+    const MAX_BYTES = 5 * 1024 * 1024;
+
+    async function sendFile(file, dotNetRef) {
+        if (!file || !dotNetRef) return;
+        if (file.size > MAX_BYTES) {
+            await dotNetRef.invokeMethodAsync("OnExternalImageError", "Image exceeds the 5 MB limit.");
+            return;
+        }
+        try {
+            const buffer = await file.arrayBuffer();
+            const bytes = new Uint8Array(buffer);
+            await dotNetRef.invokeMethodAsync("OnExternalImageBytes", bytes, file.name || "pasted-image.png");
+        } catch {
+            await dotNetRef.invokeMethodAsync("OnExternalImageError", "Failed to read dropped or pasted image.");
+        }
+    }
+
+    return {
+        attach: function (dropZoneEl, dotNetRef) {
+            if (!dropZoneEl || !dotNetRef || bindings.has(dropZoneEl)) return;
+
+            let dragDepth = 0;
+
+            const onDragEnter = (e) => {
+                if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+                e.preventDefault();
+                dragDepth++;
+                dropZoneEl.classList.add("pixcii-drop-active");
+            };
+
+            const onDragOver = (e) => {
+                if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "copy";
+            };
+
+            const onDragLeave = (e) => {
+                if (dragDepth > 0) dragDepth--;
+                if (dragDepth === 0) {
+                    dropZoneEl.classList.remove("pixcii-drop-active");
+                }
+            };
+
+            const onDrop = (e) => {
+                e.preventDefault();
+                dragDepth = 0;
+                dropZoneEl.classList.remove("pixcii-drop-active");
+
+                const files = e.dataTransfer?.files;
+                if (!files || files.length === 0) return;
+
+                const imageFile = Array.from(files).find((f) => f.type.startsWith("image/")) || files[0];
+                if (!imageFile.type.startsWith("image/") && !/\.(png|jpe?g|webp|gif|bmp)$/i.test(imageFile.name)) {
+                    dotNetRef.invokeMethodAsync("OnExternalImageError", "Drop a PNG, JPG, or WebP image file.");
+                    return;
+                }
+                void sendFile(imageFile, dotNetRef);
+            };
+
+            const onPaste = (e) => {
+                const items = e.clipboardData?.items;
+                if (!items) return;
+
+                for (const item of items) {
+                    if (item.kind === "file" && item.type.startsWith("image/")) {
+                        const file = item.getAsFile();
+                        if (file) {
+                            e.preventDefault();
+                            void sendFile(file, dotNetRef);
+                            return;
+                        }
+                    }
+                }
+            };
+
+            dropZoneEl.addEventListener("dragenter", onDragEnter);
+            dropZoneEl.addEventListener("dragover", onDragOver);
+            dropZoneEl.addEventListener("dragleave", onDragLeave);
+            dropZoneEl.addEventListener("drop", onDrop);
+            document.addEventListener("paste", onPaste);
+
+            bindings.set(dropZoneEl, () => {
+                dropZoneEl.removeEventListener("dragenter", onDragEnter);
+                dropZoneEl.removeEventListener("dragover", onDragOver);
+                dropZoneEl.removeEventListener("dragleave", onDragLeave);
+                dropZoneEl.removeEventListener("drop", onDrop);
+                document.removeEventListener("paste", onPaste);
+            });
+        },
+
+        dispose: function (dropZoneEl) {
+            if (!dropZoneEl) return;
+            const cleanup = bindings.get(dropZoneEl);
+            if (cleanup) {
+                cleanup();
+                bindings.delete(dropZoneEl);
+            }
+        }
+    };
+})();

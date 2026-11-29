@@ -35,6 +35,8 @@ public sealed class MediaConversionService
         double fontAspectRatio = DefaultFontAspectRatio,
         float brightness = 1.0f,
         float contrast = 1.0f,
+        bool lightBackground = false,
+        bool edgeAware = false,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(imageBytes);
@@ -53,6 +55,8 @@ public sealed class MediaConversionService
             fontAspectRatio,
             brightness,
             contrast,
+            lightBackground,
+            edgeAware,
             ct);
     }
 
@@ -68,6 +72,8 @@ public sealed class MediaConversionService
         double fontAspectRatio = DefaultFontAspectRatio,
         float brightness = 1.0f,
         float contrast = 1.0f,
+        bool lightBackground = false,
+        bool edgeAware = false,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(imageStream);
@@ -80,6 +86,7 @@ public sealed class MediaConversionService
         var clampedWidth = Math.Clamp(targetWidth, 1, 512);
         var clampedBrightness = Math.Clamp(brightness, 0.1f, 3.0f);
         var clampedContrast = Math.Clamp(contrast, 0.1f, 3.0f);
+        var effectiveInvert = invertBrightness ^ lightBackground;
 
         using var image = await Image.LoadAsync<Rgba32>(imageStream, ct);
         var targetHeight = CalculateAspectAdjustedHeight(image.Width, image.Height, clampedWidth, fontAspectRatio);
@@ -106,77 +113,43 @@ public sealed class MediaConversionService
         });
 
         var grid = new AsciiCell[targetHeight, clampedWidth];
-        var plainBuilder = new StringBuilder(targetHeight * (clampedWidth + 1));
-        var htmlBuilder = new StringBuilder(targetHeight * clampedWidth * 12);
+        var luminanceGrid = new double[targetHeight, clampedWidth];
 
         image.ProcessPixelRows(accessor =>
         {
             for (var y = 0; y < accessor.Height; y++)
             {
                 var row = accessor.GetRowSpan(y);
-                string? activeRunColor = null;
-                var runText = new StringBuilder(clampedWidth);
-
                 for (var x = 0; x < accessor.Width; x++)
                 {
                     var pixel = row[x];
-                    var (glyph, hexColor) = ConvertPixelToAsciiCell(
+                    var (glyph, hexColor, lum) = ConvertPixelToAsciiCell(
                         pixel,
                         characterRamp,
-                        invertBrightness,
-                        colorMode);
+                        effectiveInvert,
+                        colorMode,
+                        lightBackground);
 
                     grid[y, x] = new AsciiCell(glyph, hexColor);
-                    plainBuilder.Append(glyph);
-
-                    if (colorMode == AsciiColorMode.Monochrome)
-                    {
-                        runText.Append(glyph);
-                        continue;
-                    }
-
-                    // Batch consecutive characters sharing the same hex color into a single <span>.
-                    if (activeRunColor is null)
-                    {
-                        activeRunColor = hexColor;
-                        runText.Append(glyph);
-                    }
-                    else if (string.Equals(activeRunColor, hexColor, StringComparison.Ordinal))
-                    {
-                        runText.Append(glyph);
-                    }
-                    else
-                    {
-                        AppendColoredSpan(htmlBuilder, activeRunColor, runText);
-                        runText.Clear();
-                        activeRunColor = hexColor;
-                        runText.Append(glyph);
-                    }
-                }
-
-                if (colorMode == AsciiColorMode.Monochrome)
-                {
-                    htmlBuilder.Append(WebUtility.HtmlEncode(runText.ToString()));
-                }
-                else if (runText.Length > 0 && activeRunColor is not null)
-                {
-                    AppendColoredSpan(htmlBuilder, activeRunColor, runText);
-                }
-
-                if (y < accessor.Height - 1)
-                {
-                    plainBuilder.Append('\n');
-                    htmlBuilder.Append('\n');
+                    luminanceGrid[y, x] = lum;
                 }
             }
         });
 
+        if (edgeAware && clampedWidth >= 3 && targetHeight >= 3)
+        {
+            ApplySobelDirectionalEdges(grid, luminanceGrid, colorMode, lightBackground);
+        }
+
+        var (plainText, coloredHtml) = BuildAsciiTextAndHtml(grid, colorMode, lightBackground);
+
         return new AsciiResult(
             Columns: clampedWidth,
             Rows: targetHeight,
-            PlainText: plainBuilder.ToString(),
-            ColoredHtml: htmlBuilder.ToString(),
-            Grid: grid);
+            PlainText: plainText,
+            ColoredHtml: coloredHtml,
+            Grid: grid,
+            LightBackground: lightBackground);
     }
 
     // -------------------------------------------------------------------------
@@ -321,6 +294,15 @@ public sealed class MediaConversionService
     public static (string PlainText, string ColoredHtml) BuildAsciiTextAndHtml(
         AsciiCell[,] grid,
         AsciiColorMode colorMode)
+        => BuildAsciiTextAndHtml(grid, colorMode, lightBackground: false);
+
+    /// <summary>
+    /// Rebuilds PlainText and run-length-batched ColoredHtml from an edited <see cref="AsciiCell"/> grid.
+    /// </summary>
+    public static (string PlainText, string ColoredHtml) BuildAsciiTextAndHtml(
+        AsciiCell[,] grid,
+        AsciiColorMode colorMode,
+        bool lightBackground)
     {
         ArgumentNullException.ThrowIfNull(grid);
         var rows = grid.GetLength(0);
@@ -328,6 +310,7 @@ public sealed class MediaConversionService
 
         var plainBuilder = new StringBuilder(rows * (cols + 1));
         var htmlBuilder = new StringBuilder(rows * cols * 12);
+        var monoColor = lightBackground ? "#181818" : "#EAE6DF";
 
         for (var y = 0; y < rows; y++)
         {
@@ -365,7 +348,14 @@ public sealed class MediaConversionService
 
             if (colorMode == AsciiColorMode.Monochrome)
             {
-                htmlBuilder.Append(WebUtility.HtmlEncode(runText.ToString()));
+                if (lightBackground)
+                {
+                    AppendColoredSpan(htmlBuilder, monoColor, runText);
+                }
+                else
+                {
+                    htmlBuilder.Append(WebUtility.HtmlEncode(runText.ToString()));
+                }
             }
             else if (runText.Length > 0 && activeRunColor is not null)
             {
@@ -660,9 +650,17 @@ public sealed class MediaConversionService
     /// <summary>
     /// Maps luminance [0..255] to a classic CRT Matrix phosphor green shade.
     /// </summary>
-    public static Rgba32 ComputeMatrixGreenColor(double luminance)
+    public static Rgba32 ComputeMatrixGreenColor(double luminance, bool lightBackground = false)
     {
         var t = Math.Clamp(luminance / 255.0, 0.0, 1.0);
+        if (lightBackground)
+        {
+            var g = (byte)Math.Clamp((int)Math.Round(75 + (t * 85)), 0, 255);
+            var r = (byte)Math.Clamp((int)Math.Round(t * 25), 0, 255);
+            var b = (byte)Math.Clamp((int)Math.Round(t * 30), 0, 255);
+            return new Rgba32(r, g, b, 255);
+        }
+
         var green = (byte)Math.Clamp((int)Math.Round(40 + (t * 215)), 0, 255);
         var red = (byte)Math.Clamp((int)Math.Round(t * 70), 0, 255);
         var blue = (byte)Math.Clamp((int)Math.Round(t * 50), 0, 255);
@@ -752,32 +750,109 @@ public sealed class MediaConversionService
     // Private Conversion Helpers
     // -------------------------------------------------------------------------
 
-    private static (char Glyph, string HexColor) ConvertPixelToAsciiCell(
+    private static (char Glyph, string HexColor, double Luminance) ConvertPixelToAsciiCell(
         Rgba32 pixel,
         string characterRamp,
-        bool invertBrightness,
-        AsciiColorMode colorMode)
+        bool effectiveInvert,
+        AsciiColorMode colorMode,
+        bool lightBackground)
     {
-        // Composite semi-transparent pixels over a dark studio canvas (#000000).
+        // Composite semi-transparent pixels over the active studio canvas tone.
         var alphaFactor = pixel.A / 255.0;
-        var r = (byte)Math.Round(pixel.R * alphaFactor);
-        var g = (byte)Math.Round(pixel.G * alphaFactor);
-        var b = (byte)Math.Round(pixel.B * alphaFactor);
+        var bgR = lightBackground ? 245.0 : 0.0;
+        var bgG = lightBackground ? 242.0 : 0.0;
+        var bgB = lightBackground ? 235.0 : 0.0;
+        var r = (byte)Math.Round((pixel.R * alphaFactor) + (bgR * (1.0 - alphaFactor)));
+        var g = (byte)Math.Round((pixel.G * alphaFactor) + (bgG * (1.0 - alphaFactor)));
+        var b = (byte)Math.Round((pixel.B * alphaFactor) + (bgB * (1.0 - alphaFactor)));
 
         var luminance = ComputeLuminance(r, g, b);
-        var glyph = pixel.A < 16 && !invertBrightness
+        var glyph = pixel.A < 16 && !effectiveInvert
             ? ' '
-            : MapLuminanceToChar(luminance, characterRamp, invertBrightness);
+            : MapLuminanceToChar(luminance, characterRamp, effectiveInvert);
 
         var hexColor = colorMode switch
         {
-            AsciiColorMode.Monochrome => "#EAE6DF",
-            AsciiColorMode.MatrixGreen => FormatHexColor(ComputeMatrixGreenColor(luminance)),
+            AsciiColorMode.Monochrome => lightBackground ? "#181818" : "#EAE6DF",
+            AsciiColorMode.MatrixGreen => FormatHexColor(ComputeMatrixGreenColor(luminance, lightBackground)),
             AsciiColorMode.FullColorHtml => FormatHexColor(new Rgba32(r, g, b, 255)),
-            _ => "#EAE6DF"
+            _ => lightBackground ? "#181818" : "#EAE6DF"
         };
 
-        return (glyph, hexColor);
+        return (glyph, hexColor, luminance);
+    }
+
+    private static void ApplySobelDirectionalEdges(
+        AsciiCell[,] grid,
+        double[,] luminanceGrid,
+        AsciiColorMode colorMode,
+        bool lightBackground)
+    {
+        const double EdgeThreshold = 150.0;
+
+        var rows = luminanceGrid.GetLength(0);
+        var cols = luminanceGrid.GetLength(1);
+
+        for (var y = 0; y < rows; y++)
+        {
+            var y0 = Math.Max(0, y - 1);
+            var y2 = Math.Min(rows - 1, y + 1);
+
+            for (var x = 0; x < cols; x++)
+            {
+                var x0 = Math.Max(0, x - 1);
+                var x2 = Math.Min(cols - 1, x + 1);
+
+                var tl = luminanceGrid[y0, x0];
+                var tc = luminanceGrid[y0, x];
+                var tr = luminanceGrid[y0, x2];
+                var ml = luminanceGrid[y, x0];
+                var mr = luminanceGrid[y, x2];
+                var bl = luminanceGrid[y2, x0];
+                var bc = luminanceGrid[y2, x];
+                var br = luminanceGrid[y2, x2];
+
+                var gx = (-tl + tr) + (-2.0 * ml + 2.0 * mr) + (-bl + br);
+                var gy = (-tl - 2.0 * tc - tr) + (bl + 2.0 * bc + br);
+                var mag = Math.Sqrt((gx * gx) + (gy * gy));
+                if (mag < EdgeThreshold)
+                {
+                    continue;
+                }
+
+                // Gradient (gx, gy) is perpendicular to the edge in y-down screen coordinates.
+                var angleDeg = Math.Atan2(gy, gx) * (180.0 / Math.PI);
+                if (angleDeg < 0)
+                {
+                    angleDeg += 180.0;
+                }
+
+                var edgeGlyph = angleDeg switch
+                {
+                    < 22.5 or >= 157.5 => '|',
+                    < 67.5 => '/',
+                    < 112.5 => '-',
+                    _ => '\\'
+                };
+
+                var current = grid[y, x];
+                var edgeColor = current.HexColor;
+                if (colorMode == AsciiColorMode.FullColorHtml)
+                {
+                    var lum = luminanceGrid[y, x];
+                    if (!lightBackground && lum < 55)
+                    {
+                        edgeColor = "#B8B3AA";
+                    }
+                    else if (lightBackground && lum > 205)
+                    {
+                        edgeColor = "#3A3733";
+                    }
+                }
+
+                grid[y, x] = new AsciiCell(edgeGlyph, edgeColor);
+            }
+        }
     }
 
     private static void AppendColoredSpan(StringBuilder htmlBuilder, string hexColor, StringBuilder runText)

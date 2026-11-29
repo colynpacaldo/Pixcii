@@ -19,7 +19,8 @@ public sealed record AsciiFramePayload(
     int Rows,
     AsciiColorMode ColorMode,
     string[] Glyphs,
-    string[] Colors
+    string[] Colors,
+    bool LightBackground = false
 );
 
 /// <summary>
@@ -58,14 +59,15 @@ public static class FrameSerialization
             result.Rows,
             colorMode,
             glyphs,
-            colors);
+            colors,
+            result.LightBackground);
 
         return JsonSerializer.Serialize(payload, JsonOpts);
     }
 
     public static AsciiResult? DeserializeAscii(
         string? content,
-        Func<AsciiCell[,], AsciiColorMode, (string PlainText, string ColoredHtml)> htmlBuilder,
+        Func<AsciiCell[,], AsciiColorMode, bool, (string PlainText, string ColoredHtml)> htmlBuilder,
         AsciiColorMode? fallbackMode = null)
     {
         if (string.IsNullOrWhiteSpace(content))
@@ -87,17 +89,18 @@ public static class FrameSerialization
                         var glyph = idx < payload.Glyphs.Length && payload.Glyphs[idx].Length > 0
                             ? payload.Glyphs[idx][0]
                             : ' ';
+                        var defaultHex = payload.LightBackground ? "#181818" : "#EAE6DF";
                         var color = idx < payload.Colors.Length && !string.IsNullOrWhiteSpace(payload.Colors[idx])
                             ? payload.Colors[idx]
-                            : "#EAE6DF";
+                            : defaultHex;
                         grid[r, c] = new AsciiCell(glyph, color);
                         idx++;
                     }
                 }
 
                 var effectiveMode = fallbackMode ?? payload.ColorMode;
-                var (plainText, coloredHtml) = htmlBuilder(grid, effectiveMode);
-                return new AsciiResult(payload.Columns, payload.Rows, plainText, coloredHtml, grid);
+                var (plainText, coloredHtml) = htmlBuilder(grid, effectiveMode, payload.LightBackground);
+                return new AsciiResult(payload.Columns, payload.Rows, plainText, coloredHtml, grid, payload.LightBackground);
             }
         }
         catch (JsonException)
@@ -123,8 +126,8 @@ public static class FrameSerialization
             }
         }
 
-        var built = htmlBuilder(textGrid, fallbackMode ?? AsciiColorMode.FullColorHtml);
-        return new AsciiResult(cols, rows, built.PlainText, built.ColoredHtml, textGrid);
+        var built = htmlBuilder(textGrid, fallbackMode ?? AsciiColorMode.FullColorHtml, false);
+        return new AsciiResult(cols, rows, built.PlainText, built.ColoredHtml, textGrid, false);
     }
 
     public static string SerializePixelGrid(string[,] hexGrid)

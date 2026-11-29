@@ -127,7 +127,7 @@
                             else if (activeFrame is not null && project.Mode == ProjectMode.Ascii && GetCachedAsciiPreview(activeFrame) is { } ascii)
                             {
                                 var scale = GetAsciiPreviewScale(ascii.Columns, ascii.Rows);
-                                <div class="flex h-full w-full items-center justify-center overflow-hidden rounded-[6px] border border-[#2d2d2d] bg-[#141414]">
+                                <div class="@(ascii.LightBackground ? "bg-[#F5F2EB]" : "bg-[#141414]") flex h-full w-full items-center justify-center overflow-hidden rounded-[6px] border border-[#2d2d2d]">
                                     <pre class="m-0 font-mono leading-[1.1] whitespace-pre select-none"
                                          style="@($"font-size: 10px; transform: scale({scale.ToString("0.###", CultureInfo.InvariantCulture)}); transform-origin: center center;")">@((MarkupString)ascii.ColoredHtml)</pre>
                                 </div>

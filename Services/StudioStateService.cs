@@ -244,6 +244,8 @@ public sealed class StudioStateService(UndoService undoService)
 
         if (mode == ProjectMode.Ascii)
         {
+            var isLightBg = CurrentAscii?.LightBackground ?? false;
+            var defaultHex = isLightBg ? "#181818" : "#EAE6DF";
             var grid = new AsciiCell[rows, cols];
             var idx = 0;
             for (var r = 0; r < rows; r++)
@@ -255,15 +257,15 @@ public sealed class StudioStateService(UndoService undoService)
                         : ' ';
                     var hex = idx < colors.Length && !string.IsNullOrWhiteSpace(colors[idx])
                         ? colors[idx]
-                        : "#EAE6DF";
+                        : defaultHex;
                     grid[r, c] = new AsciiCell(ch, hex);
                     idx++;
                 }
             }
 
             var effectiveColorMode = asciiColorMode;
-            var (plainText, coloredHtml) = MediaConversionService.BuildAsciiTextAndHtml(grid, effectiveColorMode);
-            CurrentAscii = new AsciiResult(cols, rows, plainText, coloredHtml, grid);
+            var (plainText, coloredHtml) = MediaConversionService.BuildAsciiTextAndHtml(grid, effectiveColorMode, isLightBg);
+            CurrentAscii = new AsciiResult(cols, rows, plainText, coloredHtml, grid, isLightBg);
             CurrentProjectMode = ProjectMode.Ascii;
             CanvasWidth = cols;
             CanvasHeight = rows;
@@ -308,6 +310,8 @@ public sealed class StudioStateService(UndoService undoService)
         if (CurrentProjectMode == ProjectMode.Ascii && CurrentAscii is not null)
         {
             CaptureUndoSnapshot();
+            var isLightBg = CurrentAscii.LightBackground;
+            var defaultHex = isLightBg ? "#181818" : "#EAE6DF";
             var rows = CurrentAscii.Rows;
             var cols = CurrentAscii.Columns;
             var cleared = new AsciiCell[rows, cols];
@@ -315,11 +319,11 @@ public sealed class StudioStateService(UndoService undoService)
             {
                 for (var c = 0; c < cols; c++)
                 {
-                    cleared[r, c] = new AsciiCell(' ', "#EAE6DF");
+                    cleared[r, c] = new AsciiCell(' ', defaultHex);
                 }
             }
 
-            var (plain, html) = MediaConversionService.BuildAsciiTextAndHtml(cleared, asciiColorMode);
+            var (plain, html) = MediaConversionService.BuildAsciiTextAndHtml(cleared, asciiColorMode, isLightBg);
             CurrentAscii = CurrentAscii with { PlainText = plain, ColoredHtml = html, Grid = cleared };
             if (ActiveFrame is { } active)
             {

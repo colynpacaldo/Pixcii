@@ -36,6 +36,17 @@ public static class AsciiRamps
 public readonly record struct AsciiCell(char Glyph, string HexColor);
 
 /// <summary>
+/// One-click ASCII conversion presets.
+/// </summary>
+public enum AsciiQuickPreset
+{
+    Terminal = 0,
+    Newsprint = 1,
+    Matrix = 2,
+    Blocks = 3
+}
+
+/// <summary>
 /// Output DTO from the Image-to-ASCII pipeline.
 /// </summary>
 public sealed record AsciiResult(
@@ -43,7 +54,8 @@ public sealed record AsciiResult(
     int Rows,
     string PlainText,
     string ColoredHtml,
-    AsciiCell[,] Grid
+    AsciiCell[,] Grid,
+    bool LightBackground = false
 );
 
 /// <summary>

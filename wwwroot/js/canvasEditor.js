@@ -15,6 +15,7 @@ window.pixciiCanvas = (() => {
             fontSizePx: 11,
             zoomPercent: 100,
             editable: false,
+            lightBackground: false,
             tool: "pencil",
             primaryColor: "#E5A030",
             activeGlyph: "@"
@@ -41,6 +42,7 @@ window.pixciiCanvas = (() => {
         prev.fontSizePx = Math.max(6, incoming.fontSizePx || 11);
         prev.zoomPercent = Math.max(40, Math.min(250, incoming.zoomPercent || 100));
         prev.editable = Boolean(incoming.editable);
+        prev.lightBackground = Boolean(incoming.lightBackground);
         prev.tool = (incoming.tool || "pencil").toLowerCase();
         prev.primaryColor = incoming.primaryColor || "#E5A030";
         prev.activeGlyph = incoming.activeGlyph && incoming.activeGlyph.length > 0
@@ -190,7 +192,7 @@ window.pixciiCanvas = (() => {
         const scale = geo.dpr * geo.zoom;
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.fillStyle = "#141414";
+        ctx.fillStyle = state.lightBackground ? "#F5F2EB" : "#141414";
         ctx.fillRect(0, 0, geo.pixelWidth, geo.pixelHeight);
 
         ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -266,7 +268,8 @@ window.pixciiCanvas = (() => {
         const idx = row * state.cols + col;
         if (state.mode === "ascii") {
             const nextGlyph = state.tool === "eraser" ? " " : state.activeGlyph;
-            const nextColor = state.tool === "eraser" ? "#EAE6DF" : state.primaryColor;
+            const defaultInk = state.lightBackground ? "#181818" : "#EAE6DF";
+            const nextColor = state.tool === "eraser" ? defaultInk : state.primaryColor;
             if (state.glyphs[idx] === nextGlyph &&
                 (state.colors[idx] || "").toUpperCase() === nextColor.toUpperCase()) {
                 return false;
@@ -549,6 +552,86 @@ window.pixciiCanvas = (() => {
             if (!inst) return;
             inst.cleanup?.();
             instances.delete(canvasEl);
+        },
+
+        renderAsciiExportPreview: function (canvasEl, opts) {
+            if (!canvasEl || !opts) return { width: 0, height: 0 };
+            const ctx = canvasEl.getContext("2d");
+            if (!ctx) return { width: 0, height: 0 };
+
+            const cols = Math.max(1, opts.cols || 1);
+            const rows = Math.max(1, opts.rows || 1);
+            const fontSize = Math.max(8, Math.min(48, opts.fontSizePx || 16));
+            const fontFamily = opts.fontFamily || "'JetBrains Mono', ui-monospace, monospace";
+            const padding = Math.round(fontSize * 1.0);
+            const fontSpec = `${fontSize}px ${fontFamily}`;
+
+            ctx.font = fontSpec;
+            const measured = ctx.measureText("M").width || fontSize * 0.6;
+            const cellW = Math.max(4, Math.ceil(measured));
+            const cellH = Math.max(6, Math.ceil(fontSize * 1.15));
+
+            const width = cols * cellW + padding * 2;
+            const height = rows * cellH + padding * 2;
+
+            canvasEl.width = width;
+            canvasEl.height = height;
+
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, width, height);
+
+            if (opts.backgroundHex) {
+                ctx.fillStyle = opts.backgroundHex;
+                ctx.fillRect(0, 0, width, height);
+            }
+
+            ctx.font = fontSpec;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            const glyphs = opts.glyphs || [];
+            const colors = opts.colors || [];
+            let idx = 0;
+            let lastColor = null;
+
+            for (let r = 0; r < rows; r++) {
+                const cy = padding + r * cellH + cellH * 0.5;
+                for (let c = 0; c < cols; c++) {
+                    const ch = glyphs[idx];
+                    const hex = colors[idx] || "#EAE6DF";
+                    idx++;
+                    if (!ch || ch === " ") continue;
+
+                    if (hex !== lastColor) {
+                        ctx.fillStyle = hex;
+                        lastColor = hex;
+                    }
+                    ctx.fillText(ch, padding + c * cellW + cellW * 0.5, cy);
+                }
+            }
+
+            return { width, height };
+        },
+
+        exportAsciiPng: function (canvasEl, fileName) {
+            if (!canvasEl) return Promise.resolve(false);
+            return new Promise((resolve) => {
+                canvasEl.toBlob((blob) => {
+                    if (!blob) {
+                        resolve(false);
+                        return;
+                    }
+                    const url = URL.createObjectURL(blob);
+                    const anchor = document.createElement("a");
+                    anchor.href = url;
+                    anchor.download = fileName || "pixcii-ascii.png";
+                    document.body.appendChild(anchor);
+                    anchor.click();
+                    document.body.removeChild(anchor);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    resolve(true);
+                }, "image/png");
+            });
         }
     };
 })();

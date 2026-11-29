@@ -1,17 +1,21 @@
 using Pixcii.Data;
 using Pixcii.Data.Models;
+using SixLabors.ImageSharp;
 
 namespace Pixcii.Services;
 
 /// <summary>
-/// Manages source image buffers, ASCII/pixel conversion settings, debounced conversion runs,
-/// and palette/ramp presets for the Studio workspace.
+/// Manages source image buffers (file, paste, drop, URL), ASCII/pixel conversion settings,
+/// quick presets, edge-aware Sobel conversion, and debounced conversion runs.
 /// </summary>
 public sealed class StudioConversionService(
     MediaConversionService conversionService,
     ProjectService projectService,
-    StudioStateService studioState) : IDisposable
+    StudioStateService studioState,
+    IHttpClientFactory httpClientFactory) : IDisposable
 {
+    private const int MaxSourceBytes = 5 * 1024 * 1024;
+
     public event Action? OnChange;
 
     private CancellationTokenSource? _debounceCts;
@@ -20,10 +24,14 @@ public sealed class StudioConversionService(
     public string SourceFileName { get; private set; } = "sample-synthwave.png";
 
     public int AsciiWidth { get; private set; } = 64;
+    public double FontAspectRatio { get; private set; } = 0.50;
     public int PixelGridSize { get; private set; } = 32;
     public float Brightness { get; private set; } = 1.0f;
     public float Contrast { get; private set; } = 1.0f;
     public bool InvertBrightness { get; private set; }
+    public bool LightBackground { get; private set; }
+    public bool EdgeAware { get; private set; }
+    public AsciiQuickPreset? ActivePreset { get; private set; }
 
     public string RampPreset { get; private set; } = "Standard";
     public string CustomRamp { get; private set; } = AsciiRamps.Standard;
@@ -34,12 +42,15 @@ public sealed class StudioConversionService(
     public bool ApplyDithering { get; private set; }
 
     public bool IsConverting { get; private set; }
+    public bool IsFetchingUrl { get; private set; }
     public string? LastError { get; private set; }
 
     public bool HasModifiedConversionSettings =>
         Math.Abs(Brightness - 1.0f) > 0.01f ||
         Math.Abs(Contrast - 1.0f) > 0.01f ||
-        InvertBrightness;
+        Math.Abs(FontAspectRatio - 0.50) > 0.01 ||
+        InvertBrightness ||
+        EdgeAware;
 
     public string[] ActivePaletteColors =>
         Palettes.FirstOrDefault(p => p.Id == SelectedPaletteId)?.HexColors
@@ -73,10 +84,14 @@ public sealed class StudioConversionService(
     {
         CancelDebounce();
         AsciiWidth = 64;
+        FontAspectRatio = 0.50;
         PixelGridSize = 32;
         Brightness = 1.0f;
         Contrast = 1.0f;
         InvertBrightness = false;
+        LightBackground = false;
+        EdgeAware = false;
+        ActivePreset = null;
         RampPreset = "Standard";
         CustomRamp = AsciiRamps.Standard;
         AsciiColorMode = AsciiColorMode.FullColorHtml;
@@ -91,7 +106,10 @@ public sealed class StudioConversionService(
         string paletteName,
         byte[]? sourceBytes,
         string sourceFileName,
-        AsciiColorMode? asciiColorMode = null)
+        AsciiColorMode? asciiColorMode = null,
+        bool lightBackground = false,
+        double fontAspectRatio = 0.50,
+        bool edgeAware = false)
     {
         CancelDebounce();
         SourceBytes = sourceBytes;
@@ -100,6 +118,10 @@ public sealed class StudioConversionService(
         RampPreset = MatchRampPreset(CustomRamp);
         AsciiWidth = Math.Clamp(width, 16, 160);
         PixelGridSize = Math.Clamp(Math.Max(width, height), 8, 128);
+        FontAspectRatio = Math.Clamp(fontAspectRatio, 0.35, 1.0);
+        LightBackground = lightBackground;
+        EdgeAware = edgeAware;
+        ActivePreset = null;
         if (asciiColorMode.HasValue)
         {
             AsciiColorMode = asciiColorMode.Value;
@@ -124,10 +146,80 @@ public sealed class StudioConversionService(
 
     public async Task LoadUploadedImageAsync(byte[] bytes, string fileName)
     {
+        if (bytes.Length == 0)
+        {
+            throw new ArgumentException("Image data is empty.", nameof(bytes));
+        }
+        if (bytes.Length > MaxSourceBytes)
+        {
+            throw new ArgumentException("Image exceeds the 5 MB limit.", nameof(bytes));
+        }
+
+        using (var probeStream = new MemoryStream(bytes, writable: false))
+        {
+            await Image.IdentifyAsync(probeStream);
+        }
+
         SourceBytes = bytes;
-        SourceFileName = fileName;
+        SourceFileName = string.IsNullOrWhiteSpace(fileName) ? "pasted-image.png" : fileName;
         await RunConversionAsync(CancellationToken.None);
         studioState.MarkDirty();
+    }
+
+    public async Task LoadFromUrlAsync(string rawUrl, CancellationToken ct = default)
+    {
+        if (!Uri.TryCreate(rawUrl?.Trim(), UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new ArgumentException("Enter a valid http:// or https:// image URL.");
+        }
+
+        IsFetchingUrl = true;
+        LastError = null;
+        NotifyChanged();
+
+        try
+        {
+            using var client = httpClientFactory.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(10);
+
+            using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
+            response.EnsureSuccessStatusCode();
+
+            if (response.Content.Headers.ContentLength is > MaxSourceBytes)
+            {
+                throw new InvalidOperationException("Remote image exceeds the 5 MB limit.");
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            await using var ms = new MemoryStream();
+            var buffer = new byte[16 * 1024];
+            int totalRead = 0;
+            int bytesRead;
+            while ((bytesRead = await stream.ReadAsync(buffer, ct)) > 0)
+            {
+                totalRead += bytesRead;
+                if (totalRead > MaxSourceBytes)
+                {
+                    throw new InvalidOperationException("Remote image exceeds the 5 MB limit.");
+                }
+                ms.Write(buffer, 0, bytesRead);
+            }
+
+            var bytes = ms.ToArray();
+            var fileName = Path.GetFileName(uri.AbsolutePath);
+            if (string.IsNullOrWhiteSpace(fileName) || !fileName.Contains('.'))
+            {
+                fileName = "remote-image.png";
+            }
+
+            await LoadUploadedImageAsync(bytes, fileName);
+        }
+        finally
+        {
+            IsFetchingUrl = false;
+            NotifyChanged();
+        }
     }
 
     public async Task SwitchModeAsync(ProjectMode targetMode)
@@ -146,9 +238,89 @@ public sealed class StudioConversionService(
         }
     }
 
+    public async Task ApplyPresetAsync(AsciiQuickPreset preset)
+    {
+        if (studioState.CurrentProjectMode != ProjectMode.Ascii)
+        {
+            studioState.CaptureUndoSnapshot();
+            studioState.ClearFrames(recordUndo: false);
+            studioState.SetMode(ProjectMode.Ascii);
+        }
+
+        ActivePreset = preset;
+        FontAspectRatio = 0.50;
+        InvertBrightness = false;
+
+        switch (preset)
+        {
+            case AsciiQuickPreset.Terminal:
+                LightBackground = false;
+                RampPreset = "Standard";
+                CustomRamp = AsciiRamps.Standard;
+                AsciiColorMode = AsciiColorMode.FullColorHtml;
+                EdgeAware = true;
+                AsciiWidth = 80;
+                Brightness = 1.05f;
+                Contrast = 1.15f;
+                break;
+
+            case AsciiQuickPreset.Newsprint:
+                LightBackground = true;
+                RampPreset = "Dense";
+                CustomRamp = AsciiRamps.Dense;
+                AsciiColorMode = AsciiColorMode.Monochrome;
+                EdgeAware = false;
+                AsciiWidth = 88;
+                Brightness = 1.00f;
+                Contrast = 1.20f;
+                break;
+
+            case AsciiQuickPreset.Matrix:
+                LightBackground = false;
+                RampPreset = "Standard";
+                CustomRamp = AsciiRamps.Standard;
+                AsciiColorMode = AsciiColorMode.MatrixGreen;
+                EdgeAware = true;
+                AsciiWidth = 72;
+                Brightness = 1.05f;
+                Contrast = 1.20f;
+                break;
+
+            case AsciiQuickPreset.Blocks:
+                LightBackground = false;
+                RampPreset = "Blocks";
+                CustomRamp = AsciiRamps.Blocks;
+                AsciiColorMode = AsciiColorMode.FullColorHtml;
+                EdgeAware = false;
+                AsciiWidth = 64;
+                Brightness = 1.00f;
+                Contrast = 1.10f;
+                break;
+        }
+
+        NotifyChanged();
+
+        if (SourceBytes is { Length: > 0 })
+        {
+            await RunConversionAsync(CancellationToken.None);
+        }
+        else
+        {
+            await LoadSampleImageAsync();
+        }
+    }
+
     public void SetAsciiWidth(int value)
     {
+        ActivePreset = null;
         AsciiWidth = value;
+        ScheduleDebouncedConversion();
+    }
+
+    public void SetFontAspectRatio(double value)
+    {
+        ActivePreset = null;
+        FontAspectRatio = Math.Clamp(value, 0.35, 1.00);
         ScheduleDebouncedConversion();
     }
 
@@ -160,32 +332,73 @@ public sealed class StudioConversionService(
 
     public void SetBrightness(float value)
     {
+        ActivePreset = null;
         Brightness = value;
         ScheduleDebouncedConversion();
     }
 
     public void SetContrast(float value)
     {
+        ActivePreset = null;
         Contrast = value;
         ScheduleDebouncedConversion();
     }
 
     public void SetInvertBrightness(bool value)
     {
+        ActivePreset = null;
         InvertBrightness = value;
+        ScheduleDebouncedConversion();
+    }
+
+    public void SetLightBackground(bool value)
+    {
+        ActivePreset = null;
+        LightBackground = value;
+
+        if (SourceBytes is { Length: > 0 })
+        {
+            ScheduleDebouncedConversion();
+        }
+        else if (studioState.CurrentAscii is { } currentAscii)
+        {
+            var (plain, html) = MediaConversionService.BuildAsciiTextAndHtml(
+                currentAscii.Grid, AsciiColorMode, LightBackground);
+            var updated = currentAscii with
+            {
+                PlainText = plain,
+                ColoredHtml = html,
+                LightBackground = LightBackground
+            };
+            studioState.SetActiveCanvas(studioState.CurrentProjectMode, updated, studioState.CurrentPixel);
+        }
+        else
+        {
+            NotifyChanged();
+        }
+    }
+
+    public void SetEdgeAware(bool value)
+    {
+        ActivePreset = null;
+        EdgeAware = value;
         ScheduleDebouncedConversion();
     }
 
     public async Task ResetAdjustmentsAsync()
     {
+        ActivePreset = null;
         Brightness = 1.0f;
         Contrast = 1.0f;
+        FontAspectRatio = 0.50;
         InvertBrightness = false;
+        EdgeAware = false;
         await RunConversionAsync(CancellationToken.None);
     }
 
     public void SetRampPreset(string preset)
     {
+        ActivePreset = null;
         RampPreset = preset;
         if (preset != "Custom")
         {
@@ -196,12 +409,14 @@ public sealed class StudioConversionService(
 
     public void SetCustomRamp(string value)
     {
+        ActivePreset = null;
         CustomRamp = string.IsNullOrEmpty(value) ? AsciiRamps.Standard : value;
         ScheduleDebouncedConversion();
     }
 
     public void SetAsciiColorMode(AsciiColorMode colorMode)
     {
+        ActivePreset = null;
         AsciiColorMode = colorMode;
         if (SourceBytes is { Length: > 0 })
         {
@@ -209,8 +424,14 @@ public sealed class StudioConversionService(
         }
         else if (studioState.CurrentAscii is { } currentAscii)
         {
-            var (plain, html) = MediaConversionService.BuildAsciiTextAndHtml(currentAscii.Grid, AsciiColorMode);
-            var updated = currentAscii with { PlainText = plain, ColoredHtml = html };
+            var (plain, html) = MediaConversionService.BuildAsciiTextAndHtml(
+                currentAscii.Grid, AsciiColorMode, LightBackground);
+            var updated = currentAscii with
+            {
+                PlainText = plain,
+                ColoredHtml = html,
+                LightBackground = LightBackground
+            };
             studioState.SetActiveCanvas(studioState.CurrentProjectMode, updated, studioState.CurrentPixel);
         }
     }
@@ -282,8 +503,11 @@ public sealed class StudioConversionService(
                         characterRamp: ramp,
                         invertBrightness: InvertBrightness,
                         colorMode: AsciiColorMode,
+                        fontAspectRatio: FontAspectRatio,
                         brightness: Brightness,
                         contrast: Contrast,
+                        lightBackground: LightBackground,
+                        edgeAware: EdgeAware,
                         ct: token),
                     token);
 
