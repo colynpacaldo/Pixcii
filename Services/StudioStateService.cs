@@ -281,7 +281,7 @@ public sealed class StudioStateService(UndoService undoService)
                 }
             }
 
-            CurrentPixel = MediaConversionService.CreatePixelArtFromHexGrid(hexGrid);
+            CurrentPixel = new PixelArtResult(cols, rows, cols, rows, string.Empty, hexGrid);
             CurrentProjectMode = ProjectMode.PixelArt;
             CanvasWidth = cols;
             CanvasHeight = rows;
@@ -327,7 +327,7 @@ public sealed class StudioStateService(UndoService undoService)
                 }
             }
 
-            CurrentPixel = MediaConversionService.CreatePixelArtFromHexGrid(cleared);
+            CurrentPixel = new PixelArtResult(CurrentPixel.Width, CurrentPixel.Height, CurrentPixel.Width, CurrentPixel.Height, string.Empty, cleared);
             HasUnsavedChanges = true;
             CanvasRevision++;
             NotifyStateChanged();
@@ -416,7 +416,7 @@ public sealed class StudioStateService(UndoService undoService)
                 }
             }
 
-            CurrentPixel = MediaConversionService.CreatePixelArtFromHexGrid(nextGrid);
+            CurrentPixel = new PixelArtResult(newCols, newRows, newCols, newRows, string.Empty, nextGrid);
             CanvasWidth = newCols;
             CanvasHeight = newRows;
             HasUnsavedChanges = true;

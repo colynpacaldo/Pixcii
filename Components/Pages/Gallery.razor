@@ -368,7 +368,7 @@
                 _projects = await ProjectService.GetMyProjectsAsync(
                     _currentUser.Id,
                     page: 1,
-                    pageSize: 48,
+                    pageSize: 24,
                     mostRemixed: false);
             }
             else
@@ -382,7 +382,7 @@
 
                 _projects = await ProjectService.GetPublicGalleryAsync(
                     page: 1,
-                    pageSize: 48,
+                    pageSize: 24,
                     mode: modeFilter,
                     mostRemixed: _sortOption == "MostRemixed");
             }

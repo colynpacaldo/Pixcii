@@ -371,6 +371,7 @@
     private string _imageUrl = string.Empty;
     private string? _lastReportedError;
     private string? _currentUserDisplayName;
+    private (ProjectMode Mode, bool Disabled) _lastInspectorState;
     private CustomPalette? SelectedPalette =>
         Conversion.Palettes.FirstOrDefault(palette => palette.Id == Conversion.SelectedPaletteId);
     private bool HasActiveCanvas =>
@@ -585,7 +586,17 @@
         }
     }
 
-    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+    private void HandleStateChanged()
+    {
+        var next = (StudioState.CurrentProjectMode, ControlsDisabled);
+        if (next == _lastInspectorState)
+        {
+            return;
+        }
+
+        _lastInspectorState = next;
+        _ = InvokeAsync(StateHasChanged);
+    }
 
     private void HandleConversionChanged()
     {

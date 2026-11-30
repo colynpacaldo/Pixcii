@@ -419,6 +419,7 @@
     private StageViewMode? _lastRenderedViewMode;
     private long _lastSyncedRevision = -1;
     private long _canvasSyncVersion;
+    private bool _skipNextJsSync;
     private bool _canvasMounted;
     private bool _emptyDropAttached;
     private string? _lastSourcePreviewDataUrl;
@@ -489,6 +490,13 @@
 
         var effectiveView = GetEffectiveViewMode();
         var canvasRevision = StudioState.CanvasRevision;
+        if (_skipNextJsSync && _lastSyncedRevision == canvasRevision && _lastRenderedViewMode == effectiveView)
+        {
+            _skipNextJsSync = false;
+            return;
+        }
+        _skipNextJsSync = false;
+
         var includeGridData = !_canvasMounted
             || _lastSyncedRevision != canvasRevision
             || _lastRenderedViewMode != effectiveView;
@@ -541,6 +549,7 @@
             ? ProjectMode.PixelArt
             : ProjectMode.Ascii;
 
+        _skipNextJsSync = true;
         StudioState.ApplyCanvasCommit(parsedMode, cols, rows, glyphs, colors, Conversion.AsciiColorMode);
     }
 
