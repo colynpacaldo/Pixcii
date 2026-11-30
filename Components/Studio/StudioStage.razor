@@ -20,10 +20,12 @@
         <div class="flex flex-wrap items-center gap-2">
             @if (HasActiveCanvas && !string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl))
             {
-                <label class="flex h-10 flex-row cursor-pointer items-center justify-center gap-2 whitespace-nowrap px-2 text-xs leading-none text-[#f2efe9]">
-                    <input type="checkbox" checked="@_showOriginal" @onchange="OnShowOriginalChanged" class="m-0 block h-4 w-4 shrink-0 cursor-pointer accent-[#e5a030]" />
-                    <span class="inline-flex items-center leading-none">Show original</span>
-                </label>
+                <button type="button"
+                        aria-pressed="@_showOriginal"
+                        @onclick="ToggleShowOriginal"
+                        class="flex h-10 cursor-pointer items-center justify-center rounded-[4px] border px-3 text-xs leading-none transition-colors duration-150 @(_showOriginal ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#212121] text-[#f2efe9] hover:border-[#606060]")">
+                    Show original
+                </button>
                 @if (_showOriginal)
                 {
                     <button type="button"
@@ -36,10 +38,12 @@
 
             @if (StudioState.CurrentProjectMode != ProjectMode.Ascii)
             {
-                <label class="flex min-h-10 items-center gap-2 text-xs text-[#bdb8af]">
-                    <input type="checkbox" checked="@StudioState.ShowGrid" @onchange="OnGridToggled" />
+                <button type="button"
+                        aria-pressed="@StudioState.ShowGrid"
+                        @onclick="() => StudioState.ToggleGrid()"
+                        class="flex h-10 cursor-pointer items-center justify-center rounded-[4px] border px-3 text-xs leading-none transition-colors duration-150 @(StudioState.ShowGrid ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#212121] text-[#bdb8af] hover:border-[#606060] hover:text-[#f2efe9]")">
                     Grid
-                </label>
+                </button>
             }
 
             <div class="px-well flex h-10 items-center gap-1 px-2 text-xs">
@@ -53,6 +57,36 @@
                     <button type="button" @onclick="() => AdjustZoom(15)" class="px-control min-h-10 min-w-10 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
                 </MudTooltip>
             </div>
+
+            @if (HasActiveCanvas)
+            {
+                <div class="px-well flex h-10 items-center gap-1 px-2 text-xs">
+                    <select @bind="_selectedResizeEdge"
+                            aria-label="Canvas edge to resize"
+                            class="h-7 cursor-pointer rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-1.5 text-xs text-[#f2efe9] focus:border-[#e5a030] focus:outline-none">
+                        <option value="@CanvasEdge.Top">Top</option>
+                        <option value="@CanvasEdge.Bottom">Bottom</option>
+                        <option value="@CanvasEdge.Left">Left</option>
+                        <option value="@CanvasEdge.Right">Right</option>
+                    </select>
+                    <MudTooltip Text="@($"Remove 1 {EdgeAxisLabel} from {_selectedResizeEdge}")">
+                        <button type="button"
+                                disabled="@(!CanDecrementEdge)"
+                                @onclick="() => ResizeCanvasEdge(-1)"
+                                aria-label="@($"Remove 1 {EdgeAxisLabel} from {_selectedResizeEdge}")"
+                                class="px-control min-h-10 min-w-8 text-[#f2efe9] hover:text-[#e5a030] disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150 cursor-pointer">-</button>
+                    </MudTooltip>
+                    <span class="px-1 text-center font-mono text-xs text-[#f2efe9]" title="Canvas width × height">
+                        @StudioState.CanvasWidth&times;@StudioState.CanvasHeight
+                    </span>
+                    <MudTooltip Text="@($"Add 1 {EdgeAxisLabel} to {_selectedResizeEdge}")">
+                        <button type="button"
+                                @onclick="() => ResizeCanvasEdge(1)"
+                                aria-label="@($"Add 1 {EdgeAxisLabel} to {_selectedResizeEdge}")"
+                                class="px-control min-h-10 min-w-8 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
+                    </MudTooltip>
+                </div>
+            }
 
             <MudButton Variant="Variant.Outlined"
                        Color="Color.Default"
@@ -377,6 +411,7 @@
     private DotNetObjectReference<StudioStage>? _dotNetRef;
     private int _asciiFontSizePx = 11;
     private int _compareSplitPercent = 50;
+    private CanvasEdge _selectedResizeEdge = CanvasEdge.Right;
     private bool _showOriginal;
     private bool _useCompareSlider;
     private bool _touchUpHintPreferenceChecked;
@@ -717,13 +752,26 @@
         });
     }
 
-    private void OnGridToggled(ChangeEventArgs args)
-        => StudioState.SetShowGrid(bool.TryParse(args.Value?.ToString(), out var showGrid) && showGrid);
+    private void ToggleShowOriginal()
+    {
+        _showOriginal = !_showOriginal;
+        if (!_showOriginal)
+        {
+            _useCompareSlider = false;
+        }
+    }
 
     private void DismissTouchUpHint() => _showTouchUpHint = false;
     private void AdjustAsciiFont(int delta) => _asciiFontSizePx = Math.Clamp(_asciiFontSizePx + delta, 6, 28);
     private void AdjustZoom(int delta) => StudioState.SetZoom(StudioState.ZoomPercent + delta);
     private void ResetZoom() => StudioState.SetZoom(100);
+
+    private string EdgeAxisLabel => _selectedResizeEdge is CanvasEdge.Top or CanvasEdge.Bottom ? "row" : "column";
+    private bool CanDecrementEdge => _selectedResizeEdge is CanvasEdge.Top or CanvasEdge.Bottom
+        ? StudioState.CanvasHeight > 1
+        : StudioState.CanvasWidth > 1;
+    private void ResizeCanvasEdge(int delta)
+        => StudioState.ResizeActiveCanvasEdge(_selectedResizeEdge, delta, Conversion.AsciiColorMode);
 
     private void SelectQuickGlyph(char ch)
     {

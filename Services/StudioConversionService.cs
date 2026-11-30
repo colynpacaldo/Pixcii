@@ -44,6 +44,7 @@ public sealed partial class StudioConversionService(
     public string RampPreset { get; private set; } = "Standard";
     public string CustomRamp { get; private set; } = AsciiRamps.Standard;
     public AsciiColorMode AsciiColorMode { get; private set; } = AsciiColorMode.FullColorHtml;
+    public string CustomAsciiColor { get; private set; } = "#E5A030";
 
     public IReadOnlyList<CustomPalette> Palettes { get; private set; } = [];
     public Guid SelectedPaletteId { get; private set; }
@@ -556,6 +557,26 @@ public sealed partial class StudioConversionService(
         }
     }
 
+    public void SetCustomAsciiColor(string hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex))
+        {
+            return;
+        }
+
+        CustomAsciiColor = hex.ToUpperInvariant();
+        AsciiColorMode = AsciiColorMode.Custom;
+        ActivePreset = null;
+        if (SourceBytes is { Length: > 0 })
+        {
+            ScheduleDebouncedConversion();
+        }
+        else
+        {
+            NotifyChanged();
+        }
+    }
+
     public void SetPalette(Guid paletteId)
     {
         SelectedPaletteId = paletteId;
@@ -649,6 +670,7 @@ public sealed partial class StudioConversionService(
                 var contrast = Contrast;
                 var lightBackground = LightBackground;
                 var edgeAware = EdgeAware;
+                var customColor = CustomAsciiColor;
                 var result = await Task.Run(
                     () => conversionService.ConvertToAsciiAsync(
                         bytes,
@@ -661,6 +683,7 @@ public sealed partial class StudioConversionService(
                         contrast: contrast,
                         lightBackground: lightBackground,
                         edgeAware: edgeAware,
+                        customColor: customColor,
                         ct: token),
                     token);
 

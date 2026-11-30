@@ -13,7 +13,7 @@
 <MudSnackbarProvider />
 
 <MudLayout Class="min-h-screen w-full overflow-x-hidden bg-[#111111] lg:h-screen lg:overflow-hidden">
-    <MudAppBar Elevation="0" Dense="true" Class="gap-2 px-2 sm:gap-4 sm:px-5">
+    <MudAppBar Elevation="0" Class="gap-2 px-2 sm:gap-4 sm:px-5">
         <a href="/studio" aria-label="Pixcii home" class="flex shrink-0 items-center gap-3 no-underline">
             <span class="flex h-10 w-10 items-center justify-center rounded-[6px] border border-[#3e3e3e] bg-[#262626] font-mono text-base font-bold text-[#e5a030]">P#</span>
             <span class="hidden text-xl font-bold tracking-tight text-[#f2efe9] sm:inline">Pixcii</span>
@@ -51,101 +51,91 @@
 
         <MudSpacer />
 
-        <MudButton Variant="@(IsGalleryRoute ? Variant.Outlined : Variant.Text)"
-                   Color="Color.Inherit"
-                   Size="Size.Small"
-                   StartIcon="@Icons.Material.Outlined.GridView"
-                   Href="/gallery"
-                   aria-label="Gallery"
-                   Class="min-w-0 px-2 text-[#f2efe9]">
-            <span class="hidden sm:inline">Gallery</span>
-        </MudButton>
+        <div class="flex items-center gap-2 sm:gap-3">
+            @if (!IsGalleryRoute)
+            {
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Default"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.Save"
+                           OnClick="HandleSaveAsync"
+                           aria-label="Save project"
+                           Class="px-2 sm:px-3">
+                    <span class="hidden sm:inline">Save</span>
+                </MudButton>
 
-        @if (!IsGalleryRoute)
-        {
-            <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                <ActivatorContent>
-                    <MudButton Variant="Variant.Text"
+                <DownloadPopover />
+            }
+            else
+            {
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.AutoFixHigh"
+                           Href="/studio"
+                           Class="px-2 sm:px-3">
+                    <span>Make art</span>
+                </MudButton>
+            }
+
+            <div class="w-4 sm:w-8" aria-hidden="true"></div>
+
+            <MudTooltip Text="Shortcuts and help">
+                <MudIconButton Icon="@Icons.Material.Outlined.HelpOutline"
                                Color="Color.Inherit"
                                Size="Size.Small"
-                               aria-label="More project actions"
-                               title="More project actions"
-                               Class="min-w-10 px-2 text-lg text-[#f2efe9]">
-                        &#8943;
-                    </MudButton>
-                </ActivatorContent>
-                <ChildContent>
-                    <MudMenuItem Icon="@Icons.Material.Outlined.NoteAdd" OnClick="HandleNewProjectAsync">
-                        New project
-                    </MudMenuItem>
-                    @if (IsLoadedProjectOwnedByCurrentUser)
-                    {
-                        <MudDivider />
-                        <MudMenuItem Icon="@Icons.Material.Outlined.DeleteOutline" OnClick="HandleDeleteProjectAsync">
-                            Delete saved project
+                               aria-label="Help and keyboard shortcuts"
+                               OnClick="OpenHelpAsync" />
+            </MudTooltip>
+
+            <MudButton Variant="@(IsGalleryRoute ? Variant.Outlined : Variant.Text)"
+                       Color="Color.Inherit"
+                       Size="Size.Small"
+                       StartIcon="@Icons.Material.Outlined.GridView"
+                       Href="/gallery"
+                       aria-label="Gallery"
+                       Class="min-w-0 px-2 sm:px-3 text-[#f2efe9]">
+                <span class="hidden sm:inline">Gallery</span>
+            </MudButton>
+
+            @if (_currentUser is not null)
+            {
+                <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                    <ActivatorContent>
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Default"
+                                   Size="Size.Small"
+                                   StartIcon="@Icons.Material.Outlined.Person"
+                                   EndIcon="@Icons.Material.Filled.ArrowDropDown"
+                                   aria-label="@_currentUser.DisplayName"
+                                   Class="max-w-[136px] px-2 sm:max-w-none">
+                            <span class="hidden max-w-[76px] truncate sm:inline">@_currentUser.DisplayName</span>
+                        </MudButton>
+                    </ActivatorContent>
+                    <ChildContent>
+                        <MudMenuItem Icon="@Icons.Material.Outlined.Folder" Href="/gallery?filter=Mine">
+                            My projects
                         </MudMenuItem>
-                    }
-                </ChildContent>
-            </MudMenu>
-
-            <MudButton Variant="Variant.Outlined"
-                       Color="Color.Default"
-                       Size="Size.Small"
-                       StartIcon="@Icons.Material.Outlined.Save"
-                       OnClick="HandleSaveAsync"
-                       aria-label="Save project"
-                       Class="px-2 sm:px-3">
-                <span class="hidden sm:inline">Save</span>
-            </MudButton>
-
-            <DownloadPopover />
-        }
-
-        <MudTooltip Text="Shortcuts and help">
-            <MudIconButton Icon="@Icons.Material.Outlined.HelpOutline"
-                           Color="Color.Inherit"
+                        <MudDivider />
+                        <MudMenuItem Icon="@Icons.Material.Outlined.Logout" OnClick="SignOutAsync">
+                            Sign out
+                        </MudMenuItem>
+                    </ChildContent>
+                </MudMenu>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Default"
                            Size="Size.Small"
-                           aria-label="Help and keyboard shortcuts"
-                           OnClick="OpenHelpAsync" />
-        </MudTooltip>
-
-        @if (_currentUser is not null)
-        {
-            <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                <ActivatorContent>
-                    <MudButton Variant="Variant.Outlined"
-                               Color="Color.Default"
-                               Size="Size.Small"
-                               StartIcon="@Icons.Material.Outlined.Person"
-                               EndIcon="@Icons.Material.Filled.ArrowDropDown"
-                               aria-label="@_currentUser.DisplayName"
-                               Class="max-w-[136px] px-2 sm:max-w-none">
-                        <span class="hidden max-w-[76px] truncate sm:inline">@_currentUser.DisplayName</span>
-                    </MudButton>
-                </ActivatorContent>
-                <ChildContent>
-                    <MudMenuItem Icon="@Icons.Material.Outlined.Folder" Href="/gallery?filter=Mine">
-                        My projects
-                    </MudMenuItem>
-                    <MudDivider />
-                    <MudMenuItem Icon="@Icons.Material.Outlined.Logout" OnClick="SignOutAsync">
-                        Sign out
-                    </MudMenuItem>
-                </ChildContent>
-            </MudMenu>
-        }
-        else
-        {
-            <MudButton Variant="Variant.Outlined"
-                       Color="Color.Default"
-                       Size="Size.Small"
-                       StartIcon="@Icons.Material.Outlined.Login"
-                       OnClick="OpenAuthDialogAsync"
-                       aria-label="Sign in"
-                       Class="px-2 sm:px-3">
-                <span class="hidden sm:inline">Sign in</span>
-            </MudButton>
-        }
+                           StartIcon="@Icons.Material.Outlined.Login"
+                           OnClick="OpenAuthDialogAsync"
+                           aria-label="Sign in"
+                           Class="px-2 sm:px-3">
+                    <span class="hidden sm:inline">Sign in</span>
+                </MudButton>
+            }
+        </div>
     </MudAppBar>
 
     <MudMainContent Class="flex min-h-screen min-w-0 flex-col overflow-x-hidden bg-[#111111] lg:h-screen lg:overflow-hidden">

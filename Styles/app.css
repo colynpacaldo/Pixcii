@@ -203,6 +203,21 @@ body.pixcii-resizing {
   font-size: 13px;
 }
 
+.mud-select .mud-input-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.px-select-40 .mud-input-control-input-container,
+.px-select-40 .mud-input-slot {
+  height: 40px !important;
+  min-height: 40px !important;
+  display: flex;
+  align-items: center;
+}
+
 .mud-toggle-group {
   height: 32px;
   border-radius: 4px !important;

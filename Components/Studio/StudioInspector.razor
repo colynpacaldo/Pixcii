@@ -12,8 +12,8 @@
        style="@($"--px-inspector-width:{InspectorWidth}px")"
        class="px-panel pixcii-resizable-inspector relative flex w-full min-w-0 shrink-0 flex-col overflow-y-auto pixcii-no-scrollbar p-4 lg:h-full lg:overflow-hidden lg:p-0">
     <div class="pixcii-no-scrollbar flex w-full min-w-0 flex-1 flex-col gap-1 p-5 sm:p-6 lg:h-full lg:overflow-y-auto lg:p-6">
-    <section class="border-b border-[#2d2d2d] px-1 pb-5 pt-2">
-        <h2 class="mb-3 mt-0 flex items-center gap-2 text-sm font-semibold text-[#f2efe9]">
+    <section class="border-b border-[#2d2d2d] px-2 pb-5 pt-2">
+        <h2 class="mb-3 mt-0 flex items-center gap-2 px-1 text-sm font-semibold text-[#f2efe9]">
             <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#e5a030] text-xs font-bold text-[#14110b]">1</span>
             Choose a picture
         </h2>
@@ -51,10 +51,10 @@
                 </button>
             </div>
 
-            <p class="m-0 text-xs text-[#bdb8af]">PNG, JPG, or WebP · up to 5 MB. You can also paste or drop a picture.</p>
+            <p class="m-0 px-1 text-xs text-[#bdb8af]">PNG, JPG, or WebP · up to 5 MB. You can also paste or drop a picture.</p>
             @if (Conversion.SourceBytes is not null)
             {
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center justify-between gap-2 px-1">
                     <p class="m-0 min-w-0 truncate text-xs text-[#e5a030]" title="@Conversion.SourceFileName">
                         Picture: @Conversion.SourceFileName
                     </p>
@@ -237,9 +237,26 @@
                                    Value="Conversion.AsciiColorMode"
                                    ValueChanged="OnAsciiColorModeChanged">
                             <MudSelectItem Value="AsciiColorMode.FullColorHtml">Full color</MudSelectItem>
-                            <MudSelectItem Value="AsciiColorMode.MatrixGreen">Green</MudSelectItem>
-                            <MudSelectItem Value="AsciiColorMode.Monochrome">One color</MudSelectItem>
+                            <MudSelectItem Value="AsciiColorMode.White">White</MudSelectItem>
+                            <MudSelectItem Value="AsciiColorMode.Black">Black</MudSelectItem>
+                            <MudSelectItem Value="AsciiColorMode.Custom">Custom</MudSelectItem>
                         </MudSelect>
+                        @if (Conversion.AsciiColorMode == AsciiColorMode.Custom)
+                        {
+                            <label class="flex h-10 cursor-pointer items-center justify-between rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-3 text-xs text-[#f2efe9]">
+                                <span>Custom color</span>
+                                <span class="flex items-center gap-2">
+                                    <span class="font-mono text-[#bdb8af]">@Conversion.CustomAsciiColor</span>
+                                    <input type="color"
+                                           disabled="@ControlsDisabled"
+                                           value="@Conversion.CustomAsciiColor"
+                                           @oninput="OnCustomAsciiColorInput"
+                                           aria-label="Custom text color"
+                                           style="padding: 0;"
+                                           class="m-0 block h-6 w-6 shrink-0 cursor-pointer rounded-[3px] border border-[#3e3e3e] bg-transparent" />
+                                </span>
+                            </label>
+                        }
                         <MudToggleGroup T="bool"
                                         Disabled="@ControlsDisabled"
                                         Value="Conversion.LightBackground"
@@ -515,6 +532,14 @@
     private void OnRampPresetChanged(string value) => Conversion.SetRampPreset(value);
     private void OnCustomRampChanged(string value) => Conversion.SetCustomRamp(value);
     private void OnAsciiColorModeChanged(AsciiColorMode value) => Conversion.SetAsciiColorMode(value);
+    private void OnCustomAsciiColorInput(ChangeEventArgs args)
+    {
+        var hex = args.Value?.ToString();
+        if (!string.IsNullOrWhiteSpace(hex))
+        {
+            Conversion.SetCustomAsciiColor(hex);
+        }
+    }
     private void OnPaletteChanged(Guid value) => Conversion.SetPalette(value);
     private void OnDitheringChanged(bool value) => Conversion.SetDithering(value);
 

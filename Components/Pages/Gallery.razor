@@ -21,26 +21,6 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-            @if (_currentUser is not null)
-            {
-                <div class="px-well flex h-8 items-center gap-2 px-2.5 text-[13px] text-[#f2efe9]">
-                    <MudIcon Icon="@Icons.Material.Outlined.Person" Size="Size.Small" Class="text-[#e5a030]" />
-                    <span>@_currentUser.DisplayName</span>
-                </div>
-            }
-            else
-            {
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Default"
-                           Size="Size.Small"
-                           StartIcon="@Icons.Material.Outlined.Login"
-                           OnClick="OpenAuthDialogAsync">
-                    Sign in to edit a copy
-                </MudButton>
-            }
-
-            <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
-
             <MudTooltip Text="Reload gallery projects">
                 <MudButton Variant="Variant.Outlined"
                            Color="Color.Default"
@@ -50,14 +30,6 @@
                     Refresh
                 </MudButton>
             </MudTooltip>
-
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       Size="Size.Small"
-                       StartIcon="@Icons.Material.Outlined.AutoFixHigh"
-                       Href="/studio">
-                Make art
-            </MudButton>
         </div>
     </div>
 
@@ -96,16 +68,13 @@
                    @bind="_searchText"
                    @bind:event="oninput"
                    class="px-control h-10 w-48 rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-3 text-sm text-[#f2efe9] placeholder-[#8a857d] focus:outline-none" />
-            <MudSelect T="bool"
-                       Value="_mostRemixed"
-                       ValueChanged="OnSortChanged"
-                       Dense="true"
-                       Variant="Variant.Outlined"
-                       Class="w-44"
-                       aria-label="Sort gallery">
-                <MudSelectItem Value="false">Newest</MudSelectItem>
-                <MudSelectItem Value="true">Most remixed</MudSelectItem>
-            </MudSelect>
+            <select aria-label="Sort gallery"
+                    value="@(_mostRemixed ? "true" : "false")"
+                    @onchange="OnSortSelectChanged"
+                    class="px-control h-10 w-44 cursor-pointer rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-3 text-sm text-[#f2efe9] focus:border-[#e5a030] focus:outline-none">
+                <option value="false">Newest</option>
+                <option value="true">Most remixed</option>
+            </select>
             <span class="font-mono text-xs text-[#bdb8af]">
                 @VisibleProjects.Count @((VisibleProjects.Count == 1) ? "image" : "images")
             </span>
@@ -311,6 +280,9 @@
         _selectedFilter = string.IsNullOrWhiteSpace(filter) ? "All" : filter;
         await LoadGalleryAsync();
     }
+
+    private Task OnSortSelectChanged(ChangeEventArgs args)
+        => OnSortChanged(string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase));
 
     private async Task OnSortChanged(bool mostRemixed)
     {

@@ -37,6 +37,7 @@ public sealed class MediaConversionService
         float contrast = 1.0f,
         bool lightBackground = false,
         bool edgeAware = false,
+        string? customColor = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(imageBytes);
@@ -57,6 +58,7 @@ public sealed class MediaConversionService
             contrast,
             lightBackground,
             edgeAware,
+            customColor,
             ct);
     }
 
@@ -74,6 +76,7 @@ public sealed class MediaConversionService
         float contrast = 1.0f,
         bool lightBackground = false,
         bool edgeAware = false,
+        string? customColor = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(imageStream);
@@ -128,7 +131,8 @@ public sealed class MediaConversionService
                         characterRamp,
                         effectiveInvert,
                         colorMode,
-                        lightBackground);
+                        lightBackground,
+                        customColor);
 
                     grid[y, x] = new AsciiCell(glyph, hexColor);
                     luminanceGrid[y, x] = lum;
@@ -855,7 +859,8 @@ public sealed class MediaConversionService
         string characterRamp,
         bool effectiveInvert,
         AsciiColorMode colorMode,
-        bool lightBackground)
+        bool lightBackground,
+        string? customColor = null)
     {
         // Composite semi-transparent pixels over the active studio canvas tone.
         var alphaFactor = pixel.A / 255.0;
@@ -876,6 +881,9 @@ public sealed class MediaConversionService
             AsciiColorMode.Monochrome => lightBackground ? "#181818" : "#EAE6DF",
             AsciiColorMode.MatrixGreen => FormatHexColor(ComputeMatrixGreenColor(luminance, lightBackground)),
             AsciiColorMode.FullColorHtml => FormatHexColor(new Rgba32(r, g, b, 255)),
+            AsciiColorMode.White => "#FFFFFF",
+            AsciiColorMode.Black => "#000000",
+            AsciiColorMode.Custom => string.IsNullOrWhiteSpace(customColor) ? "#E5A030" : customColor,
             _ => lightBackground ? "#181818" : "#EAE6DF"
         };
 

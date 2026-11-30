@@ -3,6 +3,14 @@ using Pixcii.Data.Models;
 
 namespace Pixcii.Services;
 
+public enum CanvasEdge
+{
+    Top,
+    Bottom,
+    Left,
+    Right
+}
+
 public sealed class StudioStateService(UndoService undoService)
 {
     public event Action? OnChange;
@@ -324,6 +332,100 @@ public sealed class StudioStateService(UndoService undoService)
             CanvasRevision++;
             NotifyStateChanged();
         }
+    }
+
+    public bool ResizeActiveCanvasEdge(CanvasEdge edge, int delta, AsciiColorMode asciiColorMode)
+    {
+        if (delta == 0)
+        {
+            return false;
+        }
+
+        var step = delta > 0 ? 1 : -1;
+        var isVertical = edge is CanvasEdge.Top or CanvasEdge.Bottom;
+
+        if (CurrentProjectMode == ProjectMode.Ascii && CurrentAscii is { } ascii)
+        {
+            var oldRows = ascii.Rows;
+            var oldCols = ascii.Columns;
+            var newRows = isVertical ? oldRows + step : oldRows;
+            var newCols = isVertical ? oldCols : oldCols + step;
+
+            if (newRows < 1 || newCols < 1 || newRows > 512 || newCols > 512)
+            {
+                return false;
+            }
+
+            CaptureUndoSnapshot();
+
+            var isLightBg = ascii.LightBackground;
+            var defaultHex = isLightBg ? "#181818" : "#EAE6DF";
+            var nextGrid = new AsciiCell[newRows, newCols];
+            var rowOffset = edge == CanvasEdge.Top ? step : 0;
+            var colOffset = edge == CanvasEdge.Left ? step : 0;
+
+            for (var r = 0; r < newRows; r++)
+            {
+                var srcRow = r - rowOffset;
+                for (var c = 0; c < newCols; c++)
+                {
+                    var srcCol = c - colOffset;
+                    nextGrid[r, c] = srcRow >= 0 && srcRow < oldRows && srcCol >= 0 && srcCol < oldCols
+                        ? ascii.Grid[srcRow, srcCol]
+                        : new AsciiCell(' ', defaultHex);
+                }
+            }
+
+            var (plain, html) = MediaConversionService.BuildAsciiTextAndHtml(nextGrid, asciiColorMode, isLightBg);
+            CurrentAscii = new AsciiResult(newCols, newRows, plain, html, nextGrid, isLightBg);
+            CanvasWidth = newCols;
+            CanvasHeight = newRows;
+            HasUnsavedChanges = true;
+            CanvasRevision++;
+            NotifyStateChanged();
+            return true;
+        }
+
+        if (CurrentProjectMode == ProjectMode.PixelArt && CurrentPixel is { } pixel)
+        {
+            var oldRows = pixel.Height;
+            var oldCols = pixel.Width;
+            var newRows = isVertical ? oldRows + step : oldRows;
+            var newCols = isVertical ? oldCols : oldCols + step;
+
+            if (newRows < 1 || newCols < 1 || newRows > 512 || newCols > 512)
+            {
+                return false;
+            }
+
+            CaptureUndoSnapshot();
+
+            var nextGrid = new string[newRows, newCols];
+            var rowOffset = edge == CanvasEdge.Top ? step : 0;
+            var colOffset = edge == CanvasEdge.Left ? step : 0;
+
+            for (var r = 0; r < newRows; r++)
+            {
+                var srcRow = r - rowOffset;
+                for (var c = 0; c < newCols; c++)
+                {
+                    var srcCol = c - colOffset;
+                    nextGrid[r, c] = srcRow >= 0 && srcRow < oldRows && srcCol >= 0 && srcCol < oldCols
+                        ? pixel.HexGrid[srcRow, srcCol]
+                        : string.Empty;
+                }
+            }
+
+            CurrentPixel = MediaConversionService.CreatePixelArtFromHexGrid(nextGrid);
+            CanvasWidth = newCols;
+            CanvasHeight = newRows;
+            HasUnsavedChanges = true;
+            CanvasRevision++;
+            NotifyStateChanged();
+            return true;
+        }
+
+        return false;
     }
 
     public void CaptureUndoSnapshot() => undoService.PushSnapshot(CreateUndoSnapshot());

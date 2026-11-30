@@ -7,7 +7,10 @@ public enum AsciiColorMode
 {
     Monochrome = 0,
     MatrixGreen = 1,
-    FullColorHtml = 2
+    FullColorHtml = 2,
+    White = 3,
+    Black = 4,
+    Custom = 5
 }
 
 /// <summary>

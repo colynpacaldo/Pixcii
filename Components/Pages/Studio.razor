@@ -52,7 +52,7 @@
 
         await Conversion.InitializePalettesAsync();
 
-        if (!ProjectId.HasValue)
+        if (!ProjectId.HasValue && !HasActiveCanvas && Conversion.SourceBytes is null)
         {
             StudioState.ResetForNewProject();
             Conversion.ResetForNewProject();
