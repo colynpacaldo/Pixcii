@@ -69,11 +69,20 @@
                    @bind:event="oninput"
                    class="px-control h-10 w-48 rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-3 text-sm text-[#f2efe9] placeholder-[#8a857d] focus:outline-none" />
             <select aria-label="Sort gallery"
-                    value="@(_mostRemixed ? "true" : "false")"
+                    value="@_sortOption"
                     @onchange="OnSortSelectChanged"
                     class="px-control h-10 w-44 cursor-pointer rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-3 text-sm text-[#f2efe9] focus:border-[#e5a030] focus:outline-none">
-                <option value="false">Newest</option>
-                <option value="true">Most remixed</option>
+                <option value="Newest">Newest</option>
+                @if (_selectedFilter == "Mine")
+                {
+                    <option value="Oldest">Oldest</option>
+                    <option value="Public">Public</option>
+                    <option value="Private">Private</option>
+                }
+                else
+                {
+                    <option value="MostRemixed">Most remixed</option>
+                }
             </select>
             <span class="font-mono text-xs text-[#bdb8af]">
                 @VisibleProjects.Count @((VisibleProjects.Count == 1) ? "image" : "images")
@@ -256,18 +265,35 @@
     private AuthenticatedUser? _currentUser;
     private string _selectedFilter = "All";
     private string _searchText = string.Empty;
-    private bool _mostRemixed;
+    private string _sortOption = "Newest";
     private bool _isLoading = true;
     private Guid? _forkingProjectId;
     private Guid? _deletingProjectId;
 
-    private IReadOnlyList<StudioProject> VisibleProjects => _projects
-        .Where(project =>
-            string.IsNullOrWhiteSpace(_searchText)
-            || project.Title.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase)
-            || project.AuthorName.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase)
-            || GetAttributionLabel(project).Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase))
-        .ToArray();
+    private IReadOnlyList<StudioProject> VisibleProjects
+    {
+        get
+        {
+            IEnumerable<StudioProject> query = _projects.Where(project =>
+                string.IsNullOrWhiteSpace(_searchText)
+                || project.Title.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase)
+                || project.AuthorName.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase)
+                || GetAttributionLabel(project).Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            if (_selectedFilter == "Mine")
+            {
+                query = _sortOption switch
+                {
+                    "Public" => query.Where(p => p.IsPublic).OrderByDescending(p => p.UpdatedAt),
+                    "Private" => query.Where(p => !p.IsPublic).OrderByDescending(p => p.UpdatedAt),
+                    "Oldest" => query.OrderBy(p => p.UpdatedAt),
+                    _ => query.OrderByDescending(p => p.UpdatedAt)
+                };
+            }
+
+            return query.ToArray();
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -293,16 +319,32 @@
     private async Task OnFilterChanged(string? filter)
     {
         _selectedFilter = string.IsNullOrWhiteSpace(filter) ? "All" : filter;
+        if (_selectedFilter == "Mine" && _sortOption == "MostRemixed")
+        {
+            _sortOption = "Newest";
+        }
+        else if (_selectedFilter != "Mine" && _sortOption is "Oldest" or "Public" or "Private")
+        {
+            _sortOption = "Newest";
+        }
         await LoadGalleryAsync();
     }
 
-    private Task OnSortSelectChanged(ChangeEventArgs args)
-        => OnSortChanged(string.Equals(args.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase));
-
-    private async Task OnSortChanged(bool mostRemixed)
+    private async Task OnSortSelectChanged(ChangeEventArgs args)
     {
-        _mostRemixed = mostRemixed;
-        await LoadGalleryAsync();
+        _sortOption = args.Value?.ToString() switch
+        {
+            "Oldest" => "Oldest",
+            "Public" => "Public",
+            "Private" => "Private",
+            "MostRemixed" => "MostRemixed",
+            _ => "Newest"
+        };
+
+        if (_selectedFilter != "Mine")
+        {
+            await LoadGalleryAsync();
+        }
     }
 
     private async Task LoadGalleryAsync()
@@ -318,7 +360,7 @@
                     _currentUser.Id,
                     page: 1,
                     pageSize: 48,
-                    mostRemixed: _mostRemixed);
+                    mostRemixed: false);
             }
             else
             {
@@ -333,7 +375,7 @@
                     page: 1,
                     pageSize: 48,
                     mode: modeFilter,
-                    mostRemixed: _mostRemixed);
+                    mostRemixed: _sortOption == "MostRemixed");
             }
 
             _asciiPreviewCache.Clear();
