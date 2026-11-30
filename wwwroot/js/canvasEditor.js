@@ -73,8 +73,8 @@ window.pixciiCanvas = (() => {
 
         ctx.font = `${state.fontSizePx}px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
         const measured = ctx.measureText("M").width || state.fontSizePx * 0.6;
-        const cellW = Math.max(4, Math.ceil(measured));
-        const cellH = Math.max(6, Math.ceil(state.fontSizePx * 1.15));
+        const cellW = Math.max(4, Math.round(measured));
+        const cellH = Math.max(6, cellW * 2);
         const cssWidth = Math.max(1, Math.round(state.cols * cellW * zoom));
         const cssHeight = Math.max(1, Math.round(state.rows * cellH * zoom));
 
@@ -88,18 +88,6 @@ window.pixciiCanvas = (() => {
             cellW,
             cellH
         };
-    }
-
-    function updateStageArtAlignment(inst) {
-        const stageArt = inst.canvas.closest(".pixcii-stage-art");
-        const workspace = inst.canvas.closest(".pixcii-studio-workspace");
-        const inspector = workspace?.querySelector(".pixcii-resizable-inspector");
-        if (stageArt && inspector) {
-            const inspectorWidth = inspector.getBoundingClientRect().width;
-            const artWidth = stageArt.getBoundingClientRect().width;
-            const shift = Math.max(-160, (inspectorWidth + artWidth - window.innerWidth) / 2);
-            stageArt.style.setProperty("--px-stage-art-shift", `${shift}px`);
-        }
     }
 
     function render(inst) {
@@ -120,8 +108,6 @@ window.pixciiCanvas = (() => {
         } else {
             renderAscii(inst, geo);
         }
-
-        updateStageArtAlignment(inst);
     }
 
     function renderPixel(inst, geo) {
@@ -535,12 +521,9 @@ window.pixciiCanvas = (() => {
                     lastCell: null,
                     hoverCell: null,
                     geometry: null,
-                    cleanup: null,
-                    onWindowResize: null
+                    cleanup: null
                 };
                 instances.set(canvasEl, inst);
-                inst.onWindowResize = () => updateStageArtAlignment(inst);
-                window.addEventListener("resize", inst.onWindowResize);
                 attachEvents(inst);
             } else if (dotNetRef) {
                 inst.dotNetRef = dotNetRef;
@@ -555,7 +538,6 @@ window.pixciiCanvas = (() => {
             const inst = instances.get(canvasEl);
             if (!inst) return;
             inst.cleanup?.();
-            window.removeEventListener("resize", inst.onWindowResize);
             instances.delete(canvasEl);
         },
 

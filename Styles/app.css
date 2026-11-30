@@ -97,6 +97,15 @@
   border-radius: 2px;
 }
 
+.pixcii-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.pixcii-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (min-width: 1024px) {
   .pixcii-resizable-inspector {
     width: var(--px-inspector-width, 320px);
@@ -106,7 +115,6 @@
   .pixcii-stage-art {
     margin-left: auto;
     margin-right: auto;
-    transform: translateX(var(--px-stage-art-shift, -160px));
   }
 }
 

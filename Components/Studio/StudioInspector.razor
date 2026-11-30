@@ -10,53 +10,62 @@
 
 <aside @ref="_dropZoneRef"
        style="@($"--px-inspector-width:{InspectorWidth}px")"
-       class="px-panel pixcii-resizable-inspector relative flex w-full min-w-0 shrink-0 flex-col overflow-y-auto p-3 lg:h-full lg:flex-row lg:overflow-hidden lg:p-0">
-    <div class="flex min-w-0 shrink-0 flex-col gap-1 p-1 sm:p-2 @(_showMoreOptions ? "lg:w-[320px]" : "lg:w-full") lg:overflow-y-auto lg:py-4 lg:pl-4 lg:pr-3">
-    <section class="border-b border-[#2d2d2d] pb-4">
+       class="px-panel pixcii-resizable-inspector relative flex w-full min-w-0 shrink-0 flex-col overflow-y-auto pixcii-no-scrollbar p-4 lg:h-full lg:overflow-hidden lg:p-0">
+    <div class="pixcii-no-scrollbar flex w-full min-w-0 flex-1 flex-col gap-1 p-5 sm:p-6 lg:h-full lg:overflow-y-auto lg:p-6">
+    <section class="border-b border-[#2d2d2d] px-1 pb-5 pt-2">
         <h2 class="mb-3 mt-0 flex items-center gap-2 text-sm font-semibold text-[#f2efe9]">
             <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#e5a030] text-xs font-bold text-[#14110b]">1</span>
             Choose a picture
         </h2>
 
-        <MudFileUpload T="IBrowserFile"
-                       Accept=".png,.jpg,.jpeg,.webp"
-                       MaximumFileCount="1"
-                       FilesChanged="OnFileUploadedAsync">
-            <CustomContent Context="fileUpload">
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Default"
-                           FullWidth="true"
-                           StartIcon="@Icons.Material.Outlined.UploadFile"
-                           OnClick="@fileUpload.OpenFilePickerAsync"
-                           Class="min-h-11">
-                    @(Conversion.SourceBytes is null ? "Choose an image" : "Replace image")
-                </MudButton>
-            </CustomContent>
-        </MudFileUpload>
+        <div class="px-well flex flex-col gap-3 p-4 sm:p-5">
+            <MudFileUpload T="IBrowserFile"
+                           Accept=".png,.jpg,.jpeg,.webp"
+                           MaximumFileCount="1"
+                           FilesChanged="OnFileUploadedAsync">
+                <CustomContent Context="fileUpload">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Default"
+                               FullWidth="true"
+                               StartIcon="@Icons.Material.Outlined.UploadFile"
+                               OnClick="@fileUpload.OpenFilePickerAsync"
+                               Class="min-h-11">
+                        @(Conversion.SourceBytes is null ? "Choose an image" : "Replace image")
+                    </MudButton>
+                </CustomContent>
+            </MudFileUpload>
 
-        <div class="mt-2 flex items-center gap-2">
-            <input type="url"
-                   @bind="_imageUrl"
-                   @bind:event="oninput"
-                   @onkeydown="OnUrlKeyDownAsync"
-                   placeholder="Paste an image URL"
-                   aria-label="Image URL"
-                   class="px-control h-11 min-w-0 flex-1 rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-3 text-sm text-[#f2efe9] placeholder-[#8a857d] focus:outline-none" />
-            <button type="button"
-                    disabled="@(Conversion.IsFetchingUrl || string.IsNullOrWhiteSpace(_imageUrl))"
-                    @onclick="LoadFromUrlAsync"
-                    class="px-btn min-h-11 shrink-0 rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-3 text-sm text-[#f2efe9] hover:bg-[#2e2e2e] disabled:opacity-50">
-                @(Conversion.IsFetchingUrl ? "Loading" : "Load")
-            </button>
+            <div class="flex items-center gap-2">
+                <input type="url"
+                       @bind="_imageUrl"
+                       @bind:event="oninput"
+                       @onkeydown="OnUrlKeyDownAsync"
+                       placeholder="Paste an image URL"
+                       aria-label="Image URL"
+                       class="px-control h-11 min-w-0 flex-1 rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-3 text-sm text-[#f2efe9] placeholder-[#8a857d] focus:outline-none" />
+                <button type="button"
+                        disabled="@(Conversion.IsFetchingUrl || string.IsNullOrWhiteSpace(_imageUrl))"
+                        @onclick="LoadFromUrlAsync"
+                        class="px-btn min-h-11 shrink-0 rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-3 text-sm text-[#f2efe9] hover:bg-[#2e2e2e] disabled:opacity-50">
+                    @(Conversion.IsFetchingUrl ? "Loading" : "Load")
+                </button>
+            </div>
+
+            <p class="m-0 text-xs text-[#bdb8af]">PNG, JPG, or WebP · up to 5 MB. You can also paste or drop a picture.</p>
+            @if (Conversion.SourceBytes is not null)
+            {
+                <div class="flex items-center justify-between gap-2">
+                    <p class="m-0 min-w-0 truncate text-xs text-[#e5a030]" title="@Conversion.SourceFileName">
+                        Picture: @Conversion.SourceFileName
+                    </p>
+                    <button type="button"
+                            @onclick="LoadNextSampleAsync"
+                            class="shrink-0 cursor-pointer text-xs text-[#e5a030] hover:underline">
+                        Try a sample
+                    </button>
+                </div>
+            }
         </div>
-
-        <p class="mb-0 mt-2 text-xs text-[#bdb8af]">PNG, JPG, or WebP · up to 5 MB. You can also paste or drop a picture.</p>
-        @if (Conversion.SourceBytes is not null)
-        {
-            <p class="mb-0 mt-2 truncate text-xs text-[#e5a030]" title="@Conversion.SourceFileName">
-                Picture: @Conversion.SourceFileName
-            </p>
-        }
     </section>
 
     <section class="border-b border-[#2d2d2d] py-4">
@@ -125,31 +134,18 @@
         }
     </section>
 
-    @if (!_showMoreOptions)
-    {
+    <section class="pt-3">
         <button type="button"
-                aria-expanded="false"
-                @onclick="ToggleMoreOptionsAsync"
-                class="mt-3 flex min-h-11 w-full items-center gap-2 border-t border-[#2d2d2d] px-2 pt-3 text-left text-sm font-semibold text-[#f2efe9] hover:text-[#e5a030]">
+                aria-expanded="@_showMoreOptions"
+                @onclick="ToggleMoreOptions"
+                class="flex min-h-11 w-full items-center gap-2 text-left text-sm font-semibold text-[#f2efe9] hover:text-[#e5a030]">
             <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#e5a030] text-xs font-bold text-[#14110b]">3</span>
             <span>More options</span>
-            <MudIcon Class="ml-auto" Icon="@Icons.Material.Filled.ExpandMore" Size="Size.Small" />
+            <MudIcon Class="ml-auto" Icon="@(_showMoreOptions ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small" />
         </button>
-    }
-    </div>
 
-    @if (_showMoreOptions)
-    {
-        <section class="min-w-0 flex-1 border-t border-[#2d2d2d] p-3 sm:p-4 lg:min-w-[220px] lg:overflow-y-auto lg:border-l lg:border-t-0 lg:pl-4 lg:pr-5">
-            <button type="button"
-                    aria-expanded="true"
-                    @onclick="ToggleMoreOptionsAsync"
-                    class="flex min-h-11 w-full items-center gap-2 text-left text-sm font-semibold text-[#f2efe9] hover:text-[#e5a030]">
-                <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#e5a030] text-xs font-bold text-[#14110b]">3</span>
-                <span>More options</span>
-                <MudIcon Class="ml-auto" Icon="@Icons.Material.Filled.ExpandLess" Size="Size.Small" />
-            </button>
-
+        @if (_showMoreOptions)
+        {
             <div class="mt-3 flex flex-col gap-4">
                 <section class="px-well flex flex-col gap-3 p-3">
                     <div class="flex items-center justify-between">
@@ -303,8 +299,9 @@
                     </section>
                 }
             </div>
-        </section>
-    }
+        }
+    </section>
+    </div>
 
     <button @ref="_resizeHandleRef"
             type="button"
@@ -312,7 +309,7 @@
             aria-orientation="vertical"
             aria-label="Resize image editing section"
             aria-valuenow="@InspectorWidth"
-            aria-valuemin="@(_showMoreOptions ? 540 : DefaultInspectorWidth)"
+            aria-valuemin="@DefaultInspectorWidth"
             aria-valuemax="800"
             title="Drag to resize"
             class="pixcii-inspector-resize-handle absolute right-0 top-0 hidden h-full w-2 cursor-col-resize items-center justify-center lg:flex"
@@ -334,12 +331,12 @@
 
     private const long MaxUploadSizeBytes = 5 * 1024 * 1024;
     private const int DefaultInspectorWidth = 320;
-    private const int ExpandedInspectorWidth = 640;
     private ElementReference _dropZoneRef;
     private ElementReference _resizeHandleRef;
     private DotNetObjectReference<StudioInspector>? _dotNetRef;
     private bool _inputAttached;
     private bool _showMoreOptions;
+    private int _sampleIndex = -1;
     private string _imageUrl = string.Empty;
     private string? _lastReportedError;
     private string? _currentUserDisplayName;
@@ -435,17 +432,12 @@
     private Task OnUrlKeyDownAsync(KeyboardEventArgs args)
         => args.Key == "Enter" ? LoadFromUrlAsync() : Task.CompletedTask;
 
-    private async Task ToggleMoreOptionsAsync()
+    private void ToggleMoreOptions() => _showMoreOptions = !_showMoreOptions;
+
+    private async Task LoadNextSampleAsync()
     {
-        _showMoreOptions = !_showMoreOptions;
-        if (_showMoreOptions && InspectorWidth < 540)
-        {
-            await InspectorWidthChanged.InvokeAsync(ExpandedInspectorWidth);
-        }
-        else if (!_showMoreOptions)
-        {
-            await InspectorWidthChanged.InvokeAsync(DefaultInspectorWidth);
-        }
+        _sampleIndex = (_sampleIndex + 1) % 6;
+        await Conversion.LoadSampleImageAsync(_sampleIndex);
     }
 
     private async Task BeginResizeAsync(PointerEventArgs args)
@@ -462,24 +454,23 @@
             _dotNetRef,
             args.PointerId,
             args.ClientX,
-            _showMoreOptions ? 540 : DefaultInspectorWidth,
+            DefaultInspectorWidth,
             800);
     }
 
     [JSInvokable]
     public Task SetInspectorWidth(int width)
-        => InspectorWidthChanged.InvokeAsync(Math.Clamp(width, _showMoreOptions ? 540 : DefaultInspectorWidth, 800));
+        => InspectorWidthChanged.InvokeAsync(Math.Clamp(width, DefaultInspectorWidth, 800));
 
     private Task OnResizeKeyDown(KeyboardEventArgs args)
     {
-        var minimum = _showMoreOptions ? 540 : DefaultInspectorWidth;
         if (args.Key == "ArrowRight")
         {
             return InspectorWidthChanged.InvokeAsync(Math.Min(800, InspectorWidth + 20));
         }
         else if (args.Key == "ArrowLeft")
         {
-            return InspectorWidthChanged.InvokeAsync(Math.Max(minimum, InspectorWidth - 20));
+            return InspectorWidthChanged.InvokeAsync(Math.Max(DefaultInspectorWidth, InspectorWidth - 20));
         }
 
         return Task.CompletedTask;

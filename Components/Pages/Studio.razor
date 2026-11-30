@@ -18,11 +18,6 @@
 <div class="pixcii-studio-workspace flex h-full w-full min-w-0 flex-col gap-3 overflow-y-auto bg-[#111111] p-2.5 sm:p-3 lg:flex-row lg:overflow-hidden">
     <StudioInspector InspectorWidth="_inspectorWidth" InspectorWidthChanged="OnInspectorWidthChanged" />
 
-    @if (StudioState.TouchUpEnabled)
-    {
-        <StudioToolbar />
-    }
-
     <div class="flex min-h-[420px] min-w-0 flex-1 flex-col gap-3 lg:overflow-hidden">
         <StudioStage InspectorWidth="_inspectorWidth" />
     </div>

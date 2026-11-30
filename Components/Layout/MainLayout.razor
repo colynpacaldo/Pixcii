@@ -13,15 +13,15 @@
 <MudSnackbarProvider />
 
 <MudLayout Class="min-h-screen w-full overflow-x-hidden bg-[#111111] lg:h-screen lg:overflow-hidden">
-    <MudAppBar Elevation="0" Dense="true" Class="gap-1 px-1 sm:gap-4 sm:px-4">
-        <a href="/studio" aria-label="Pixcii home" class="flex shrink-0 items-center gap-2 no-underline">
-            <span class="flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#3e3e3e] bg-[#262626] font-mono text-sm font-semibold text-[#e5a030]">P#</span>
-            <span class="hidden text-base font-semibold tracking-tight text-[#f2efe9] sm:inline">Pixcii</span>
+    <MudAppBar Elevation="0" Dense="true" Class="gap-2 px-2 sm:gap-4 sm:px-5">
+        <a href="/studio" aria-label="Pixcii home" class="flex shrink-0 items-center gap-3 no-underline">
+            <span class="flex h-10 w-10 items-center justify-center rounded-[6px] border border-[#3e3e3e] bg-[#262626] font-mono text-base font-bold text-[#e5a030]">P#</span>
+            <span class="hidden text-xl font-bold tracking-tight text-[#f2efe9] sm:inline">Pixcii</span>
         </a>
 
         @if (!IsGalleryRoute)
         {
-            <span aria-hidden="true" class="mx-1 shrink-0 text-base font-light text-[#606060] sm:mx-2">|</span>
+            <span aria-hidden="true" class="mx-3 shrink-0 text-lg font-light text-[#606060] sm:mx-5">|</span>
             @if (_isRenaming)
             {
                 <input type="text"

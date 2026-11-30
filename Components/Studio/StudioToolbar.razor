@@ -4,7 +4,7 @@
 
 <aside class="px-panel flex w-full shrink-0 flex-row items-center gap-2 overflow-x-auto p-2 lg:h-full lg:w-[176px] lg:flex-col lg:items-stretch lg:overflow-x-visible select-none">
     <div class="flex shrink-0 flex-row items-center gap-1 lg:flex-col lg:items-stretch">
-        @foreach (var tool in _railTools)
+        @foreach (var tool in _railTools.Where(t => t.Tool != StudioTool.AsciiBrush || StudioState.CurrentProjectMode == ProjectMode.Ascii))
         {
             var isSelected = StudioState.ActiveTool == tool.Tool;
             <MudTooltip Text="@tool.Tooltip" Placement="Placement.Right">

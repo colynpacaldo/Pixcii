@@ -6,7 +6,7 @@
 @inject IJSRuntime JS
 
 <section class="px-panel flex min-h-0 flex-1 flex-col overflow-hidden">
-    <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#2d2d2d] px-3 py-2.5 sm:px-4">
+    <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#2d2d2d] px-4 py-3 sm:px-5">
         <div class="flex items-center gap-3">
             <span class="text-sm font-semibold text-[#f2efe9]">
                 @(StudioState.CurrentProjectMode == ProjectMode.Ascii ? "Text art" : "Pixel art")
@@ -20,9 +20,9 @@
         <div class="flex flex-wrap items-center gap-2">
             @if (HasActiveCanvas && !string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl))
             {
-                <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 px-2 text-xs text-[#f2efe9]">
-                    <input type="checkbox" checked="@_showOriginal" @onchange="OnShowOriginalChanged" class="accent-[#e5a030]" />
-                    Show original
+                <label class="inline-flex h-10 cursor-pointer items-center gap-2 px-2 text-xs leading-none text-[#f2efe9]">
+                    <input type="checkbox" checked="@_showOriginal" @onchange="OnShowOriginalChanged" class="m-0 h-3.5 w-3.5 shrink-0 accent-[#e5a030]" />
+                    <span>Show original</span>
                 </label>
                 @if (_showOriginal)
                 {
@@ -34,20 +34,7 @@
                 }
             }
 
-            @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
-            {
-                <div class="px-well hidden h-10 items-center gap-1 px-2 text-xs sm:flex">
-                    <span class="text-[#bdb8af]">Text size</span>
-                    <MudTooltip Text="Decrease ASCII character size">
-                        <button type="button" @onclick="() => AdjustAsciiFont(-1)" class="px-control min-h-10 min-w-10 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
-                    </MudTooltip>
-                    <span class="w-9 text-center font-mono text-xs text-[#f2efe9]">@(_asciiFontSizePx)px</span>
-                    <MudTooltip Text="Increase ASCII character size">
-                        <button type="button" @onclick="() => AdjustAsciiFont(1)" class="px-control min-h-10 min-w-10 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
-                    </MudTooltip>
-                </div>
-            }
-            else
+            @if (StudioState.CurrentProjectMode != ProjectMode.Ascii)
             {
                 <label class="flex min-h-10 items-center gap-2 text-xs text-[#bdb8af]">
                     <input type="checkbox" checked="@StudioState.ShowGrid" @onchange="OnGridToggled" />
@@ -98,51 +85,108 @@
 
     @if (StudioState.TouchUpEnabled)
     {
-        <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#2d2d2d] bg-[#212121] px-3 py-2 sm:px-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2d2d2d] bg-[#212121] px-4 py-3 sm:px-5">
             <div class="flex flex-wrap items-center gap-2 text-xs">
-                <span class="mr-1 text-xs font-medium text-[#bdb8af]">Touch up</span>
+                <span class="mr-1 text-xs font-semibold text-[#f2efe9]">Touch up</span>
+
+                <div class="px-well flex flex-wrap items-center gap-1 p-1">
+                    @foreach (var tool in _touchUpTools.Where(t => t.Tool != StudioTool.AsciiBrush || StudioState.CurrentProjectMode == ProjectMode.Ascii))
+                    {
+                        var selected = StudioState.ActiveTool == tool.Tool;
+                        <MudTooltip Text="@tool.Tooltip">
+                            <button type="button"
+                                    aria-label="@tool.Label"
+                                    aria-pressed="@selected"
+                                    @onclick="() => StudioState.SelectTool(tool.Tool)"
+                                    class="@(selected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-transparent bg-transparent text-[#bdb8af] hover:border-[#3e3e3e] hover:bg-[#262626] hover:text-[#f2efe9]") flex h-8 items-center gap-1.5 rounded-[4px] border px-2 text-xs font-medium transition-colors duration-150 cursor-pointer">
+                                <MudIcon Icon="@tool.Icon" Size="Size.Small" />
+                                <span>@tool.Label</span>
+                                @if (!string.IsNullOrEmpty(tool.Shortcut))
+                                {
+                                    <span class="hidden font-mono text-[10px] opacity-70 sm:inline">@tool.Shortcut</span>
+                                }
+                            </button>
+                        </MudTooltip>
+                    }
+                </div>
+
+                <MudTooltip Text="@($"Active color {StudioState.PrimaryColor}. Click to change.")">
+                    <label class="px-well flex h-10 cursor-pointer items-center justify-center gap-2 px-3">
+                        <input type="color"
+                               value="@StudioState.PrimaryColor"
+                               @oninput="OnTouchUpColorInput"
+                               aria-label="Touch up color"
+                               class="m-0 h-5 w-5 shrink-0 cursor-pointer rounded-[3px] border border-[#3e3e3e] bg-transparent p-0" />
+                        <span class="font-mono text-xs leading-none text-[#f2efe9]">@StudioState.PrimaryColor</span>
+                    </label>
+                </MudTooltip>
+
                 @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
                 {
-                    <MudTooltip Text="Type any character to stamp with Brush">
-                        <input type="text"
-                               maxlength="1"
-                               value="@StudioState.ActiveAsciiGlyph"
-                               onfocus="this.select()"
-                               @oninput="OnPaintGlyphInput"
-                               aria-label="Text character for brush"
-                               class="px-control h-10 w-10 rounded-[4px] border border-[#3e3e3e] bg-[#181818] text-center font-mono text-[13px] text-[#f2efe9] focus:outline-none" />
-                    </MudTooltip>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[#bdb8af]">Character</span>
+                        <MudTooltip Text="Type any character to stamp with Brush">
+                            <input type="text"
+                                   maxlength="1"
+                                   value="@StudioState.ActiveAsciiGlyph"
+                                   onfocus="this.select()"
+                                   @oninput="OnPaintGlyphInput"
+                                   aria-label="Text character for brush"
+                                   class="px-control h-10 w-10 rounded-[4px] border border-[#3e3e3e] bg-[#181818] text-center font-mono text-[13px] text-[#f2efe9] focus:outline-none" />
+                        </MudTooltip>
 
-                    <div class="flex items-center gap-1">
-                        @foreach (var g in _quickAsciiGlyphs)
+                        <div class="flex flex-wrap items-center gap-1">
+                            @foreach (var g in _quickAsciiGlyphs)
+                            {
+                                var selected = StudioState.ActiveAsciiGlyph == g;
+                                <button type="button"
+                                        @onclick="() => SelectQuickGlyph(g)"
+                                        aria-label="@($"Use character {(g == ' ' ? "space" : g.ToString())}")"
+                                        class="@(selected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#262626] text-[#f2efe9] hover:bg-[#2e2e2e]") px-control h-10 w-9 rounded-[4px] border font-mono text-[13px] transition-colors duration-150 cursor-pointer">
+                                    @(g == ' ' ? "␣" : g.ToString())
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+                else if (TouchUpQuickColors.Any())
+                {
+                    <div class="flex flex-wrap items-center gap-1">
+                        @foreach (var color in TouchUpQuickColors)
                         {
-                            var selected = StudioState.ActiveAsciiGlyph == g;
+                            var activeColor = string.Equals(color, StudioState.PrimaryColor, StringComparison.OrdinalIgnoreCase);
                             <button type="button"
-                                    @onclick="() => SelectQuickGlyph(g)"
-                                    aria-label="@($"Use character {(g == ' ' ? "space" : g.ToString())}")"
-                                    class="@(selected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#262626] text-[#f2efe9] hover:bg-[#2e2e2e]") px-control h-10 w-9 rounded-[4px] border font-mono text-[13px] transition-colors duration-150 cursor-pointer">
-                                @(g == ' ' ? "␣" : g.ToString())
+                                    aria-label="@($"Use color {color}")"
+                                    aria-pressed="@activeColor"
+                                    @onclick="() => SelectTouchUpColor(color)"
+                                    class="h-7 w-7 rounded-[4px] border transition-transform duration-150 hover:scale-105 cursor-pointer @(activeColor ? "border-[#e5a030] ring-2 ring-[#e5a030]" : "border-[#3e3e3e]")"
+                                    style="@($"background-color:{color}")">
                             </button>
                         }
                     </div>
                 }
-                else
-                {
-                    <span class="text-xs text-[#bdb8af]">Choose a color or tool, then click the picture.</span>
-                }
             </div>
 
-            @if (HasActiveCanvas)
-            {
-                <MudTooltip Text="Clear the picture. Use Undo to restore it.">
-                    <MudButton Variant="Variant.Outlined"
-                               Color="Color.Error"
-                               StartIcon="@Icons.Material.Outlined.DeleteSweep"
-                               OnClick="ClearCanvas">
-                        Clear picture
-                    </MudButton>
-                </MudTooltip>
-            }
+            <div class="ml-auto flex shrink-0 flex-wrap items-center gap-2">
+                @if (HasActiveCanvas)
+                {
+                    <MudTooltip Text="Clear the picture. Use Undo to restore it.">
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Error"
+                                   StartIcon="@Icons.Material.Outlined.DeleteSweep"
+                                   OnClick="ClearCanvas">
+                            Clear picture
+                        </MudButton>
+                    </MudTooltip>
+                }
+
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.Check"
+                           OnClick="ToggleTouchUp">
+                    Done
+                </MudButton>
+            </div>
         </div>
 
         @if (_showTouchUpHint)
@@ -165,15 +209,15 @@
         }
     }
 
-    <div class="pixcii-checkerboard flex min-h-[260px] flex-1 overflow-auto p-3 sm:p-4 lg:p-6">
+    <div class="pixcii-checkerboard flex min-h-[260px] flex-1 flex-col items-center overflow-auto p-4 sm:p-6 lg:p-8">
         @if (HasActiveCanvas)
         {
             var isAscii = StudioState.CurrentProjectMode == ProjectMode.Ascii;
             var isLightAscii = isAscii && (StudioState.CurrentAscii?.LightBackground ?? Conversion.LightBackground);
             var wrapperClass = isLightAscii
-                ? "bg-[#F5F2EB] p-3 sm:p-4"
+                ? "bg-[#F5F2EB]"
                 : isAscii
-                    ? "bg-[#141414] p-3 sm:p-4"
+                    ? "bg-[#141414]"
                     : "pixcii-checkerboard";
 
             var effectiveView = StudioState.TouchUpEnabled || !_showOriginal || string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl)
@@ -243,8 +287,8 @@
         else
         {
             <div @ref="_emptyDropZoneRef"
-                 class="m-auto flex w-full max-w-3xl flex-col gap-5">
-                <div class="px-well flex flex-col items-center gap-3 border-2 border-dashed border-[#3e3e3e] bg-[#181818]/90 px-6 py-7 text-center transition-colors duration-150 sm:px-10">
+                 class="my-auto flex w-full max-w-3xl flex-col gap-5">
+                <div class="px-well flex flex-col items-center gap-4 border-2 border-dashed border-[#3e3e3e] bg-[#181818]/90 px-6 py-8 text-center transition-colors duration-150 sm:px-10 sm:py-9">
                     <div class="flex h-12 w-12 items-center justify-center rounded-[8px] border border-[#3e3e3e] bg-[#222222] text-[#e5a030]">
                         <MudIcon Icon="@Icons.Material.Outlined.AddPhotoAlternate" Size="Size.Medium" />
                     </div>
@@ -268,8 +312,8 @@
                     </MudFileUpload>
                 </div>
 
-                <section class="px-panel p-4">
-                    <h3 class="mb-3 mt-0 text-sm font-semibold text-[#f2efe9]">Or try a sample</h3>
+                <section class="px-panel p-4 sm:p-5">
+                    <h3 class="mb-3 mt-0 text-center text-sm font-semibold text-[#f2efe9]">Or try a sample</h3>
                     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
                         @foreach (var sample in _sampleOptions)
                         {
@@ -299,12 +343,27 @@
 @code {
     private enum StageViewMode { SideBySide, Slider, Result }
     private sealed record SampleOption(int Index, string Name, string PreviewUrl);
+    private sealed record TouchUpToolOption(StudioTool Tool, string Label, string Shortcut, string Tooltip, string Icon);
 
     [Parameter] public int InspectorWidth { get; set; } = 320;
 
     private const long MaxUploadSizeBytes = 5 * 1024 * 1024;
     private const string TouchUpHintStorageKey = "pixcii:touch-up-hint-dismissed:v1";
     private static readonly char[] _quickAsciiGlyphs = ['@', '#', '%', '*', '+', '=', '-', ':', '.', ' '];
+    private static readonly TouchUpToolOption[] _touchUpTools =
+    [
+        new(StudioTool.Pencil, "Brush", "B", "Brush tool (B)", Icons.Material.Outlined.Edit),
+        new(StudioTool.Eraser, "Eraser", "E", "Eraser tool (E)", Icons.Material.Outlined.AutoFixOff),
+        new(StudioTool.AsciiBrush, "Text brush", "", "Text character brush", Icons.Material.Outlined.TextFields),
+        new(StudioTool.FillBucket, "Fill", "G", "Fill tool (G)", Icons.Material.Outlined.FormatColorFill),
+        new(StudioTool.Eyedropper, "Picker", "I", "Color picker (I)", Icons.Material.Outlined.Colorize)
+    ];
+
+    private IEnumerable<string> TouchUpQuickColors =>
+        StudioState.RecentColors
+            .Concat(Conversion.ActivePaletteColors)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(6);
     private static readonly SampleOption[] _sampleOptions = Enumerable.Range(0, 6)
         .Select(index => new SampleOption(
             index,
@@ -671,6 +730,24 @@
         if (StudioState.ActiveTool == StudioTool.Eraser)
         {
             StudioState.SelectTool(StudioTool.Pencil);
+        }
+    }
+
+    private void SelectTouchUpColor(string color)
+    {
+        StudioState.SetPrimaryColor(color);
+        if (StudioState.ActiveTool == StudioTool.Eraser)
+        {
+            StudioState.SelectTool(StudioTool.Pencil);
+        }
+    }
+
+    private void OnTouchUpColorInput(ChangeEventArgs args)
+    {
+        var color = args.Value?.ToString();
+        if (!string.IsNullOrWhiteSpace(color))
+        {
+            SelectTouchUpColor(color.ToUpperInvariant());
         }
     }
 
