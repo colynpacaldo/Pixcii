@@ -11,6 +11,7 @@ window.pixciiCanvas = (() => {
             colors: [],
             showGrid: true,
             fontSizePx: 11,
+            fontAspectRatio: 0.50,
             zoomPercent: 100,
             editable: false,
             lightBackground: false,
@@ -40,6 +41,7 @@ window.pixciiCanvas = (() => {
 
         prev.showGrid = Boolean(incoming.showGrid);
         prev.fontSizePx = Math.max(6, incoming.fontSizePx || 11);
+        prev.fontAspectRatio = Math.max(0.2, Math.min(1.5, incoming.fontAspectRatio || 0.50));
         prev.zoomPercent = Math.max(40, Math.min(250, incoming.zoomPercent || 100));
         prev.editable = Boolean(incoming.editable);
         prev.lightBackground = Boolean(incoming.lightBackground);
@@ -54,31 +56,35 @@ window.pixciiCanvas = (() => {
         const { state } = inst;
         const dpr = window.devicePixelRatio || 1;
         const zoom = state.zoomPercent / 100.0;
-        const stageEl = inst.canvas.closest(".pixcii-checkerboard");
-        const availableWidth = stageEl && stageEl.clientWidth > 0
-            ? Math.max(200, stageEl.clientWidth - 32)
-            : 448;
-        const baseWidth = Math.min(448, availableWidth);
+        const stageEl = inst.canvas.closest(".pixcii-stage-viewport") || inst.canvas.closest(".pixcii-checkerboard");
 
-        if (state.mode === "pixel") {
-            const cssWidth = Math.max(1, Math.round(baseWidth * zoom));
-            const cssHeight = Math.max(1, Math.round(cssWidth * (state.rows / state.cols)));
-            return {
-                cssWidth,
-                cssHeight,
-                pixelWidth: Math.max(1, Math.round(cssWidth * dpr)),
-                pixelHeight: Math.max(1, Math.round(cssHeight * dpr)),
-                dpr,
-                zoom,
-                cellW: cssWidth / state.cols,
-                cellH: cssHeight / state.rows
-            };
+        let availW = 448;
+        let availH = 448;
+        if (stageEl && stageEl.clientWidth > 0) {
+            const cs = getComputedStyle(stageEl);
+            const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+            const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+            availW = Math.max(120, stageEl.clientWidth - padX - 4);
+            availH = stageEl.clientHeight > 0
+                ? Math.max(120, stageEl.clientHeight - padY - 4)
+                : availW;
         }
 
-        const cellW = baseWidth / state.cols;
-        const cellH = cellW * 2;
+        const cellRatio = state.mode === "pixel" ? 1.0 : 1.0 / (state.fontAspectRatio || 0.50);
+        const aspect = Math.max(0.05, state.cols / Math.max(0.05, state.rows * cellRatio));
+
+        let baseWidth;
+        let baseHeight;
+        if (availW / availH > aspect) {
+            baseHeight = availH;
+            baseWidth = availH * aspect;
+        } else {
+            baseWidth = availW;
+            baseHeight = availW / aspect;
+        }
+
         const cssWidth = Math.max(1, Math.round(baseWidth * zoom));
-        const cssHeight = Math.max(1, Math.round(state.rows * cellH * zoom));
+        const cssHeight = Math.max(1, Math.round(baseHeight * zoom));
 
         return {
             cssWidth,
@@ -87,8 +93,8 @@ window.pixciiCanvas = (() => {
             pixelHeight: Math.max(1, Math.round(cssHeight * dpr)),
             dpr,
             zoom,
-            cellW,
-            cellH
+            cellW: baseWidth / state.cols,
+            cellH: baseHeight / state.rows
         };
     }
 
@@ -191,7 +197,8 @@ window.pixciiCanvas = (() => {
         ctx.fillRect(0, 0, geo.pixelWidth, geo.pixelHeight);
 
         ctx.setTransform(scale, 0, 0, scale, 0, 0);
-        ctx.font = `${fontSizePx}px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+        const fittedFontPx = Math.max(4, Math.min(geo.cellH * 0.88, geo.cellW * 1.75));
+        ctx.font = `${fittedFontPx}px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
 
@@ -524,11 +531,17 @@ window.pixciiCanvas = (() => {
                     hoverCell: null,
                     geometry: null,
                     cleanup: null,
-                    onWindowResize: null
+                    onWindowResize: null,
+                    resizeObserver: null
                 };
                 instances.set(canvasEl, inst);
                 inst.onWindowResize = () => render(inst);
                 window.addEventListener("resize", inst.onWindowResize);
+                const stageEl = canvasEl.closest(".pixcii-stage-viewport");
+                if (stageEl && typeof ResizeObserver !== "undefined") {
+                    inst.resizeObserver = new ResizeObserver(() => render(inst));
+                    inst.resizeObserver.observe(stageEl);
+                }
                 attachEvents(inst);
             } else if (dotNetRef) {
                 inst.dotNetRef = dotNetRef;
@@ -545,6 +558,9 @@ window.pixciiCanvas = (() => {
             inst.cleanup?.();
             if (inst.onWindowResize) {
                 window.removeEventListener("resize", inst.onWindowResize);
+            }
+            if (inst.resizeObserver) {
+                inst.resizeObserver.disconnect();
             }
             instances.delete(canvasEl);
         },

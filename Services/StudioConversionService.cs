@@ -257,6 +257,7 @@ public sealed partial class StudioConversionService(
         SourcePreviewDataUrl = BuildPreviewDataUrl(SourceBytes);
         SourceFileName = MediaConversionService.SampleArtworkName(sampleIndex) + ".png";
         await RunConversionAsync(CancellationToken.None);
+        studioState.MarkDirty();
     }
 
     public Task StartBlankCanvasAsync()
@@ -358,6 +359,7 @@ public sealed partial class StudioConversionService(
     {
         studioState.CaptureUndoSnapshot();
         studioState.SetMode(targetMode);
+        studioState.MarkDirty();
 
         if (SourceBytes is { Length: > 0 })
         {
@@ -690,6 +692,7 @@ public sealed partial class StudioConversionService(
                 if (IsCurrentConversion(request) && !token.IsCancellationRequested)
                 {
                     studioState.SetActiveCanvas(mode, result, studioState.CurrentPixel);
+                    studioState.MarkDirty();
                 }
             }
             else
@@ -715,6 +718,7 @@ public sealed partial class StudioConversionService(
                 if (IsCurrentConversion(request) && !token.IsCancellationRequested)
                 {
                     studioState.SetActiveCanvas(mode, studioState.CurrentAscii, result);
+                    studioState.MarkDirty();
                 }
             }
         }

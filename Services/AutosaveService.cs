@@ -22,7 +22,9 @@ public sealed record RecoveryDraft(
     bool LightBackground = false,
     double FontAspectRatio = 0.50,
     bool EdgeAware = false,
-    Guid? OwnerId = null
+    Guid? OwnerId = null,
+    string? SourceImageBase64 = null,
+    string? SourceFileName = null
 );
 
 /// <summary>
@@ -32,7 +34,7 @@ public sealed record RecoveryDraft(
 public sealed class AutosaveService : IDisposable
 {
     private const string StorageKey = "pixcii:recovery-draft:v1";
-    private const int DraftDebounceMs = 1200;
+    private const int DraftDebounceMs = 350;
     private const int DbAutosaveDebounceMs = 5000;
 
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
@@ -270,18 +272,6 @@ public sealed class AutosaveService : IDisposable
             draft.AuthorName,
             draft.IsPublic);
 
-        _conversionService.ApplyLoadedProjectSettings(
-            draft.Width,
-            draft.Height,
-            draft.CharacterRamp,
-            draft.PaletteName,
-            sourceBytes: null,
-            sourceFileName: $"{draft.ProjectName} (recovered)",
-            asciiColorMode: draft.AsciiColorMode,
-            lightBackground: draft.LightBackground,
-            fontAspectRatio: draft.FontAspectRatio,
-            edgeAware: draft.EdgeAware);
-
         AsciiResult? restoredAscii = null;
         PixelArtResult? restoredPixel = null;
 
@@ -301,6 +291,38 @@ public sealed class AutosaveService : IDisposable
             }
         }
 
+        byte[]? restoredSourceBytes = null;
+        if (!string.IsNullOrWhiteSpace(draft.SourceImageBase64))
+        {
+            try
+            {
+                restoredSourceBytes = Convert.FromBase64String(draft.SourceImageBase64);
+            }
+            catch (FormatException)
+            {
+                restoredSourceBytes = null;
+            }
+        }
+
+        if (restoredSourceBytes is null && restoredPixel is not null)
+        {
+            restoredSourceBytes = MediaConversionService.RenderHexGridToPngBytes(restoredPixel.HexGrid);
+        }
+
+        _conversionService.ApplyLoadedProjectSettings(
+            draft.Width,
+            draft.Height,
+            draft.CharacterRamp,
+            draft.PaletteName,
+            sourceBytes: restoredSourceBytes,
+            sourceFileName: !string.IsNullOrWhiteSpace(draft.SourceFileName)
+                ? draft.SourceFileName
+                : $"{draft.ProjectName} (recovered)",
+            asciiColorMode: draft.AsciiColorMode,
+            lightBackground: draft.LightBackground,
+            fontAspectRatio: draft.FontAspectRatio,
+            edgeAware: draft.EdgeAware);
+
         if (restoredAscii is not null || restoredPixel is not null)
         {
             _studioState.SetActiveCanvas(draft.Mode, restoredAscii, restoredPixel);
@@ -317,6 +339,11 @@ public sealed class AutosaveService : IDisposable
         var canvasPixelJson = _studioState.CurrentPixel is not null
             ? CanvasSerialization.SerializePixelGrid(_studioState.CurrentPixel.HexGrid)
             : null;
+        string? sourceImageBase64 = null;
+        if (_conversionService.SourceBytes is { Length: > 0 and <= 2_500_000 } sourceBytes)
+        {
+            sourceImageBase64 = Convert.ToBase64String(sourceBytes);
+        }
 
         return new RecoveryDraft(
             ProjectId: _studioState.LoadedProjectId,
@@ -335,7 +362,9 @@ public sealed class AutosaveService : IDisposable
             LightBackground: _conversionService.LightBackground,
             FontAspectRatio: _conversionService.FontAspectRatio,
             EdgeAware: _conversionService.EdgeAware,
-            OwnerId: _studioState.LoadedProjectOwnerId);
+            OwnerId: _studioState.LoadedProjectOwnerId,
+            SourceImageBase64: sourceImageBase64,
+            SourceFileName: _conversionService.SourceFileName);
     }
 
     private (string? AsciiContent, string? PixelDataBase64) BuildCanvasForPersistence()

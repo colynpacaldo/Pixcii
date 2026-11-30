@@ -59,49 +59,50 @@
                         <div class="flex items-center gap-5">
                             @if (IsOwnPrivateProfile && _privateProfile is not null)
                             {
-                                <MudFileUpload T="IBrowserFile"
+                                <MudFileUpload @ref="_avatarFileUpload"
+                                               T="IBrowserFile"
                                                Accept=".png,.jpg,.jpeg,.webp"
                                                MaximumFileCount="1"
                                                FilesChanged="OnAvatarSelectedAsync"
-                                               Class="m-0 p-0">
-                                    <CustomContent Context="fileUpload">
-                                        <button type="button"
-                                                disabled="@_isUploadingAvatar"
-                                                @onclick="fileUpload.OpenFilePickerAsync"
-                                                title="Click to change profile picture"
-                                                class="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[10px] border border-[#3e3e3e] bg-[#262626] font-mono text-xl font-bold text-[#e5a030] transition-colors hover:border-[#e5a030] disabled:opacity-60">
-                                            @if (!string.IsNullOrWhiteSpace(AvatarDataUrlValue))
-                                            {
-                                                <img src="@AvatarDataUrlValue"
-                                                     alt="@DisplayNameValue"
-                                                     class="h-full w-full object-cover" />
-                                            }
-                                            else
-                                            {
-                                                @GetInitial(DisplayNameValue)
-                                            }
-                                            <span class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity group-hover:opacity-100">
-                                                <MudIcon Icon="@Icons.Material.Outlined.PhotoCamera" Size="Size.Small" Class="text-[#f2efe9]" />
-                                            </span>
-                                        </button>
-                                    </CustomContent>
+                                               Class="hidden">
+                                    <CustomContent Context="fileUpload"></CustomContent>
+                                    <SelectedTemplate />
                                 </MudFileUpload>
                             }
-                            else
-                            {
-                                <div class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[#3e3e3e] bg-[#262626] font-mono text-xl font-bold text-[#e5a030]">
-                                    @if (!string.IsNullOrWhiteSpace(AvatarDataUrlValue))
+
+                            <MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Dense="true">
+                                <ActivatorContent>
+                                    <button type="button"
+                                            disabled="@_isUploadingAvatar"
+                                            title="@(IsOwnPrivateProfile ? "Profile picture options" : "View profile picture")"
+                                            class="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[10px] border border-[#3e3e3e] bg-[#262626] font-mono text-xl font-bold text-[#e5a030] transition-colors hover:border-[#e5a030] disabled:opacity-60">
+                                        @if (!string.IsNullOrWhiteSpace(AvatarDataUrlValue))
+                                        {
+                                            <img src="@AvatarDataUrlValue"
+                                                 alt="@DisplayNameValue"
+                                                 class="h-full w-full object-cover" />
+                                        }
+                                        else
+                                        {
+                                            @GetInitial(DisplayNameValue)
+                                        }
+                                        <span class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity group-hover:opacity-100">
+                                            <MudIcon Icon="@(IsOwnPrivateProfile ? Icons.Material.Outlined.PhotoCamera : Icons.Material.Outlined.Visibility)" Size="Size.Small" Class="text-[#f2efe9]" />
+                                        </span>
+                                    </button>
+                                </ActivatorContent>
+                                <ChildContent>
+                                    <MudMenuItem Icon="@Icons.Material.Outlined.Visibility" OnClick="OpenAvatarViewer">
+                                        View profile
+                                    </MudMenuItem>
+                                    @if (IsOwnPrivateProfile && _privateProfile is not null)
                                     {
-                                        <img src="@AvatarDataUrlValue"
-                                             alt="@DisplayNameValue"
-                                             class="h-full w-full object-cover" />
+                                        <MudMenuItem Icon="@Icons.Material.Outlined.PhotoCamera" OnClick="OpenAvatarPickerAsync">
+                                            Change profile picture
+                                        </MudMenuItem>
                                     }
-                                    else
-                                    {
-                                        @GetInitial(DisplayNameValue)
-                                    }
-                                </div>
-                            }
+                                </ChildContent>
+                            </MudMenu>
                             <div class="min-w-0 py-1">
                                 <h1 class="m-0 text-xl font-bold text-[#f2efe9]">@DisplayNameValue</h1>
                                 <div class="mt-1 flex flex-wrap items-center gap-4 text-xs text-[#bdb8af]">
@@ -376,6 +377,49 @@
     </div>
 </div>
 
+@if (_showAvatarViewer)
+{
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+         @onclick="CloseAvatarViewer">
+        <div class="px-panel flex w-full max-w-sm flex-col items-center gap-4 p-5"
+             @onclick:stopPropagation="true">
+            <div class="flex w-full items-center justify-between">
+                <span class="text-sm font-semibold text-[#f2efe9]">@DisplayNameValue</span>
+                <button type="button"
+                        @onclick="CloseAvatarViewer"
+                        aria-label="Close"
+                        class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4px] border border-[#3e3e3e] bg-[#262626] text-[#bdb8af] hover:text-[#f2efe9]">
+                    <MudIcon Icon="@Icons.Material.Outlined.Close" Size="Size.Small" />
+                </button>
+            </div>
+
+            <div class="flex h-56 w-56 items-center justify-center overflow-hidden rounded-[12px] border border-[#3e3e3e] bg-[#262626] font-mono text-5xl font-bold text-[#e5a030]">
+                @if (!string.IsNullOrWhiteSpace(AvatarDataUrlValue))
+                {
+                    <img src="@AvatarDataUrlValue"
+                         alt="@DisplayNameValue"
+                         class="h-full w-full object-cover" />
+                }
+                else
+                {
+                    @GetInitial(DisplayNameValue)
+                }
+            </div>
+
+            @if (IsOwnPrivateProfile && _privateProfile is not null)
+            {
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           Size="Size.Small"
+                           StartIcon="@Icons.Material.Outlined.PhotoCamera"
+                           OnClick="OpenAvatarPickerFromViewerAsync">
+                    Change profile picture
+                </MudButton>
+            }
+        </div>
+    </div>
+}
+
 @code {
     [Parameter] public string? Username { get; set; }
 
@@ -391,6 +435,8 @@
     private bool _isEditingProfile;
     private bool _isSavingProfile;
     private bool _isUploadingAvatar;
+    private bool _showAvatarViewer;
+    private MudFileUpload<IBrowserFile>? _avatarFileUpload;
     private bool _isSavingCredentials;
     private bool _isDeletingAccount;
     private string _editDisplayName = string.Empty;
@@ -431,6 +477,23 @@
     protected override async Task OnParametersSetAsync()
     {
         await LoadProfileAsync();
+    }
+
+    private void OpenAvatarViewer() => _showAvatarViewer = true;
+    private void CloseAvatarViewer() => _showAvatarViewer = false;
+
+    private async Task OpenAvatarPickerAsync()
+    {
+        if (_avatarFileUpload is not null)
+        {
+            await _avatarFileUpload.OpenFilePickerAsync();
+        }
+    }
+
+    private async Task OpenAvatarPickerFromViewerAsync()
+    {
+        _showAvatarViewer = false;
+        await OpenAvatarPickerAsync();
     }
 
     private async Task OnAvatarSelectedAsync(IBrowserFile? file)

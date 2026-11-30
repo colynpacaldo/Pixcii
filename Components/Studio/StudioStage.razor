@@ -68,18 +68,6 @@
                 </button>
             }
 
-            <div class="px-well flex h-10 items-center gap-1 px-2 text-xs">
-                <MudTooltip Text="Zoom out">
-                    <button type="button" @onclick="() => AdjustZoom(-15)" class="px-control min-h-10 min-w-10 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
-                </MudTooltip>
-                <MudTooltip Text="Reset zoom to 100%">
-                    <button type="button" @onclick="ResetZoom" class="px-control min-h-10 w-12 text-center font-mono text-xs text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">@(StudioState.ZoomPercent)%</button>
-                </MudTooltip>
-                <MudTooltip Text="Zoom in">
-                    <button type="button" @onclick="() => AdjustZoom(15)" class="px-control min-h-10 min-w-10 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
-                </MudTooltip>
-            </div>
-
             @if (HasActiveCanvas)
             {
                 <div class="px-well flex h-10 items-center gap-1 px-2 text-xs">
@@ -109,6 +97,18 @@
                     </MudTooltip>
                 </div>
             }
+
+            <div class="px-well flex h-10 items-center gap-1 px-2 text-xs">
+                <MudTooltip Text="Zoom out">
+                    <button type="button" @onclick="() => AdjustZoom(-15)" class="px-control min-h-10 min-w-10 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
+                </MudTooltip>
+                <MudTooltip Text="Reset zoom to 100%">
+                    <button type="button" @onclick="ResetZoom" class="px-control min-h-10 w-12 text-center font-mono text-xs text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">@(StudioState.ZoomPercent)%</button>
+                </MudTooltip>
+                <MudTooltip Text="Zoom in">
+                    <button type="button" @onclick="() => AdjustZoom(15)" class="px-control min-h-10 min-w-10 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
+                </MudTooltip>
+            </div>
 
             <MudButton Variant="Variant.Outlined"
                        Color="Color.Default"
@@ -266,7 +266,7 @@
         }
     }
 
-    <div class="pixcii-checkerboard flex min-h-[260px] flex-1 flex-col items-center overflow-auto p-4 sm:p-6 lg:p-8">
+    <div class="pixcii-stage-viewport pixcii-checkerboard flex min-h-[260px] flex-1 flex-col items-center overflow-auto p-4 sm:p-6 lg:p-8">
         @if (HasActiveCanvas)
         {
             var isAscii = StudioState.CurrentProjectMode == ProjectMode.Ascii;
@@ -709,6 +709,7 @@
                 colors,
                 showGrid = false,
                 fontSizePx = _asciiFontSizePx,
+                fontAspectRatio = Conversion.FontAspectRatio,
                 zoomPercent = StudioState.ZoomPercent,
                 editable = StudioState.TouchUpEnabled,
                 lightBackground = ascii.LightBackground,
