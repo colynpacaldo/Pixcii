@@ -25,7 +25,7 @@ public sealed partial class StudioConversionService(
 
     public event Action? OnChange;
 
-    private CancellationTokenSource? _debounceCts;
+    private CancellationTokenSource? _conversionCts;
 
     public byte[]? SourceBytes { get; private set; }
     public string? SourcePreviewDataUrl { get; private set; }
@@ -188,7 +188,7 @@ public sealed partial class StudioConversionService(
 
     public void ResetForNewProject()
     {
-        CancelDebounce();
+        CancelPendingConversion();
         SourceBytes = null;
         SourcePreviewDataUrl = null;
         SourceFileName = "No image loaded";
@@ -220,7 +220,7 @@ public sealed partial class StudioConversionService(
         double fontAspectRatio = 0.50,
         bool edgeAware = false)
     {
-        CancelDebounce();
+        CancelPendingConversion();
         SourceBytes = sourceBytes;
         SourcePreviewDataUrl = BuildPreviewDataUrl(sourceBytes);
         SourceFileName = sourceFileName;
@@ -582,27 +582,53 @@ public sealed partial class StudioConversionService(
             return;
         }
 
-        CancelDebounce();
-        _debounceCts = new CancellationTokenSource();
-        var token = _debounceCts.Token;
-        _ = DebounceAndConvertAsync(token);
+        _ = DebounceAndConvertAsync(StartConversionRequest());
     }
 
-    private async Task DebounceAndConvertAsync(CancellationToken token)
+    private async Task DebounceAndConvertAsync(CancellationTokenSource request)
     {
         try
         {
-            await Task.Delay(120, token);
-            await RunConversionAsync(token);
+            await Task.Delay(120, request.Token);
+            await RunConversionCoreAsync(request);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
+        }
+        finally
+        {
+            CompleteConversionRequest(request);
         }
     }
 
-    public async Task RunConversionAsync(CancellationToken token)
+    public Task RunConversionAsync(CancellationToken token)
     {
         if (SourceBytes is null || SourceBytes.Length == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunConversionRequestAsync(StartConversionRequest(token));
+    }
+
+    private async Task RunConversionRequestAsync(CancellationTokenSource request)
+    {
+        try
+        {
+            await RunConversionCoreAsync(request);
+        }
+        finally
+        {
+            CompleteConversionRequest(request);
+        }
+    }
+
+    private async Task RunConversionCoreAsync(CancellationTokenSource request)
+    {
+        var token = request.Token;
+        var bytes = SourceBytes;
+        if (!IsCurrentConversion(request) || token.IsCancellationRequested ||
+            bytes is null || bytes.Length == 0)
         {
             return;
         }
@@ -613,63 +639,81 @@ public sealed partial class StudioConversionService(
 
         try
         {
-            var bytes = SourceBytes;
             var mode = studioState.CurrentProjectMode;
             if (mode == ProjectMode.Ascii)
             {
                 var ramp = CurrentRamp;
+                var targetWidth = AsciiWidth;
+                var invertBrightness = InvertBrightness;
+                var colorMode = AsciiColorMode;
+                var fontAspectRatio = FontAspectRatio;
+                var brightness = Brightness;
+                var contrast = Contrast;
+                var lightBackground = LightBackground;
+                var edgeAware = EdgeAware;
                 var result = await Task.Run(
                     () => conversionService.ConvertToAsciiAsync(
                         bytes,
-                        targetWidth: AsciiWidth,
+                        targetWidth: targetWidth,
                         characterRamp: ramp,
-                        invertBrightness: InvertBrightness,
-                        colorMode: AsciiColorMode,
-                        fontAspectRatio: FontAspectRatio,
-                        brightness: Brightness,
-                        contrast: Contrast,
-                        lightBackground: LightBackground,
-                        edgeAware: EdgeAware,
+                        invertBrightness: invertBrightness,
+                        colorMode: colorMode,
+                        fontAspectRatio: fontAspectRatio,
+                        brightness: brightness,
+                        contrast: contrast,
+                        lightBackground: lightBackground,
+                        edgeAware: edgeAware,
                         ct: token),
                     token);
 
-                if (!token.IsCancellationRequested)
+                if (IsCurrentConversion(request) && !token.IsCancellationRequested)
                 {
                     studioState.SetActiveCanvas(mode, result, studioState.CurrentPixel);
                 }
             }
             else
             {
-                var palette = ActivePaletteColors;
+                var palette = ActivePaletteColors.ToArray();
+                var gridSize = PixelGridSize;
+                var applyDithering = ApplyDithering;
+                var brightness = Brightness;
+                var contrast = Contrast;
+                var invertBrightness = InvertBrightness;
                 var result = await Task.Run(
                     () => conversionService.ConvertToPixelArtAsync(
                         bytes,
-                        gridSize: PixelGridSize,
+                        gridSize: gridSize,
                         hexPalette: palette,
-                        applyDithering: ApplyDithering,
-                        brightness: Brightness,
-                        contrast: Contrast,
-                        invertBrightness: InvertBrightness,
+                        applyDithering: applyDithering,
+                        brightness: brightness,
+                        contrast: contrast,
+                        invertBrightness: invertBrightness,
                         ct: token),
                     token);
 
-                if (!token.IsCancellationRequested)
+                if (IsCurrentConversion(request) && !token.IsCancellationRequested)
                 {
                     studioState.SetActiveCanvas(mode, studioState.CurrentAscii, result);
                 }
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
         }
         catch (Exception ex)
         {
-            LastError = ex.Message;
+            if (IsCurrentConversion(request))
+            {
+                LastError = ex.Message;
+            }
         }
         finally
         {
-            IsConverting = false;
-            NotifyChanged();
+            if (IsCurrentConversion(request))
+            {
+                IsConverting = false;
+                NotifyChanged();
+            }
         }
     }
 
@@ -690,11 +734,46 @@ public sealed partial class StudioConversionService(
         _ => AsciiRamps.Standard
     };
 
-    private void CancelDebounce()
+    private CancellationTokenSource StartConversionRequest(CancellationToken externalToken = default)
     {
-        _debounceCts?.Cancel();
-        _debounceCts?.Dispose();
-        _debounceCts = null;
+        var previous = _conversionCts;
+        _conversionCts = null;
+        previous?.Cancel();
+
+        _conversionCts = externalToken.CanBeCanceled
+            ? CancellationTokenSource.CreateLinkedTokenSource(externalToken)
+            : new CancellationTokenSource();
+        return _conversionCts;
+    }
+
+    private bool IsCurrentConversion(CancellationTokenSource request)
+        => ReferenceEquals(_conversionCts, request);
+
+    private void CompleteConversionRequest(CancellationTokenSource request)
+    {
+        if (IsCurrentConversion(request))
+        {
+            _conversionCts = null;
+            if (IsConverting)
+            {
+                IsConverting = false;
+                NotifyChanged();
+            }
+        }
+
+        request.Dispose();
+    }
+
+    private void CancelPendingConversion()
+    {
+        var pending = _conversionCts;
+        _conversionCts = null;
+        pending?.Cancel();
+        if (IsConverting)
+        {
+            IsConverting = false;
+            NotifyChanged();
+        }
     }
 
     private static bool IsGif(byte[] bytes, string? fileName)
@@ -760,5 +839,5 @@ public sealed partial class StudioConversionService(
 
     private void NotifyChanged() => OnChange?.Invoke();
 
-    public void Dispose() => CancelDebounce();
+    public void Dispose() => CancelPendingConversion();
 }

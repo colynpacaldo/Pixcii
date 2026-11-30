@@ -15,8 +15,8 @@
 
 <PageTitle>Pixcii — Make art</PageTitle>
 
-<div class="flex h-full w-full min-w-0 flex-col gap-3 overflow-y-auto bg-[#111111] p-2.5 sm:p-3 lg:flex-row lg:overflow-hidden">
-    <StudioInspector />
+<div class="pixcii-studio-workspace flex h-full w-full min-w-0 flex-col gap-3 overflow-y-auto bg-[#111111] p-2.5 sm:p-3 lg:flex-row lg:overflow-hidden">
+    <StudioInspector InspectorWidth="_inspectorWidth" InspectorWidthChanged="OnInspectorWidthChanged" />
 
     @if (StudioState.TouchUpEnabled)
     {
@@ -24,7 +24,7 @@
     }
 
     <div class="flex min-h-[420px] min-w-0 flex-1 flex-col gap-3 lg:overflow-hidden">
-        <StudioStage />
+        <StudioStage InspectorWidth="_inspectorWidth" />
     </div>
 </div>
 
@@ -33,11 +33,18 @@
 
     private bool _checkedRecoveryDraft;
     private bool _shortcutsAttached;
+    private int _inspectorWidth = 320;
     private DotNetObjectReference<Studio>? _shortcutDotNetRef;
 
     private bool HasActiveCanvas =>
         (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is not null) ||
         (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is not null);
+
+    private Task OnInspectorWidthChanged(int width)
+    {
+        _inspectorWidth = Math.Clamp(width, 320, 800);
+        return InvokeAsync(StateHasChanged);
+    }
 
     protected override async Task OnInitializedAsync()
     {

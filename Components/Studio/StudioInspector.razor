@@ -8,7 +8,10 @@
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
-<aside @ref="_dropZoneRef" class="px-panel flex w-full shrink-0 flex-col overflow-y-auto p-4 lg:h-full lg:w-[320px]">
+<aside @ref="_dropZoneRef"
+       style="@($"--px-inspector-width:{InspectorWidth}px")"
+       class="px-panel pixcii-resizable-inspector relative flex w-full min-w-0 shrink-0 flex-col overflow-y-auto p-3 lg:h-full lg:flex-row lg:overflow-hidden lg:p-0">
+    <div class="flex min-w-0 shrink-0 flex-col gap-1 p-1 sm:p-2 @(_showMoreOptions ? "lg:w-[320px]" : "lg:w-full") lg:overflow-y-auto lg:py-4 lg:pl-4 lg:pr-3">
     <section class="border-b border-[#2d2d2d] pb-4">
         <h2 class="mb-3 mt-0 flex items-center gap-2 text-sm font-semibold text-[#f2efe9]">
             <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#e5a030] text-xs font-bold text-[#14110b]">1</span>
@@ -122,42 +125,31 @@
         }
     </section>
 
-    <section class="pt-4">
-        <h2 class="mb-2 mt-0 flex items-center gap-2 text-sm font-semibold text-[#f2efe9]">
+    @if (!_showMoreOptions)
+    {
+        <button type="button"
+                aria-expanded="false"
+                @onclick="ToggleMoreOptionsAsync"
+                class="mt-3 flex min-h-11 w-full items-center gap-2 border-t border-[#2d2d2d] px-2 pt-3 text-left text-sm font-semibold text-[#f2efe9] hover:text-[#e5a030]">
             <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#e5a030] text-xs font-bold text-[#14110b]">3</span>
-            Download
-        </h2>
-        <p class="mb-3 mt-0 text-xs text-[#bdb8af]">Save your finished picture in the format and size you need.</p>
-        <button type="button"
-                disabled="@(!HasActiveCanvas)"
-                @onclick="StudioState.RequestDownload"
-                class="px-btn flex min-h-11 w-full items-center justify-center gap-2 rounded-[4px] bg-[#e5a030] px-4 text-sm font-semibold text-[#14110b] hover:bg-[#f0b24a] disabled:opacity-50">
-            <MudIcon Icon="@Icons.Material.Outlined.Download" Size="Size.Small" />
-            Download
-        </button>
-
-        <div class="mt-4 rounded-[6px] border border-[#2d2d2d] bg-[#212121] px-3 py-2">
-            <MudSwitch T="bool"
-                       Value="StudioState.TouchUpEnabled"
-                       ValueChanged="StudioState.SetTouchUpEnabled"
-                       Color="Color.Primary"
-                       Label="Touch up"
-                       Size="Size.Small" />
-            <p class="mb-0 mt-0.5 pl-10 text-[11px] text-[#bdb8af]">Edit individual pixels or characters.</p>
-        </div>
-    </section>
-
-    <div class="mt-4 border-t border-[#2d2d2d] pt-3">
-        <button type="button"
-                aria-expanded="@_showMoreOptions"
-                @onclick="() => _showMoreOptions = !_showMoreOptions"
-                class="flex min-h-10 w-full items-center justify-between rounded-[4px] px-2 text-left text-sm font-medium text-[#bdb8af] hover:bg-[#212121] hover:text-[#f2efe9]">
             <span>More options</span>
-            <MudIcon Icon="@(_showMoreOptions ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small" />
+            <MudIcon Class="ml-auto" Icon="@Icons.Material.Filled.ExpandMore" Size="Size.Small" />
         </button>
+    }
+    </div>
 
-        @if (_showMoreOptions)
-        {
+    @if (_showMoreOptions)
+    {
+        <section class="min-w-0 flex-1 border-t border-[#2d2d2d] p-3 sm:p-4 lg:min-w-[220px] lg:overflow-y-auto lg:border-l lg:border-t-0 lg:pl-4 lg:pr-5">
+            <button type="button"
+                    aria-expanded="true"
+                    @onclick="ToggleMoreOptionsAsync"
+                    class="flex min-h-11 w-full items-center gap-2 text-left text-sm font-semibold text-[#f2efe9] hover:text-[#e5a030]">
+                <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#e5a030] text-xs font-bold text-[#14110b]">3</span>
+                <span>More options</span>
+                <MudIcon Class="ml-auto" Icon="@Icons.Material.Filled.ExpandLess" Size="Size.Small" />
+            </button>
+
             <div class="mt-3 flex flex-col gap-4">
                 <section class="px-well flex flex-col gap-3 p-3">
                     <div class="flex items-center justify-between">
@@ -311,8 +303,24 @@
                     </section>
                 }
             </div>
-        }
-    </div>
+        </section>
+    }
+
+    <button @ref="_resizeHandleRef"
+            type="button"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize image editing section"
+            aria-valuenow="@InspectorWidth"
+            aria-valuemin="@(_showMoreOptions ? 540 : DefaultInspectorWidth)"
+            aria-valuemax="800"
+            title="Drag to resize"
+            class="pixcii-inspector-resize-handle absolute right-0 top-0 hidden h-full w-2 cursor-col-resize items-center justify-center lg:flex"
+            @onpointerdown="BeginResizeAsync"
+            @onkeydown="OnResizeKeyDown"
+            @onpointerdown:preventDefault="true">
+        <span class="h-10 w-1 rounded-full bg-[#606060] transition-colors hover:bg-[#e5a030]"></span>
+    </button>
 </aside>
 
 @code {
@@ -325,7 +333,10 @@
     ];
 
     private const long MaxUploadSizeBytes = 5 * 1024 * 1024;
+    private const int DefaultInspectorWidth = 320;
+    private const int ExpandedInspectorWidth = 640;
     private ElementReference _dropZoneRef;
+    private ElementReference _resizeHandleRef;
     private DotNetObjectReference<StudioInspector>? _dotNetRef;
     private bool _inputAttached;
     private bool _showMoreOptions;
@@ -339,10 +350,8 @@
         && !string.Equals(palette.CreatedBy, "Pixcii Built-in", StringComparison.OrdinalIgnoreCase)
         && string.Equals(palette.CreatedBy, _currentUserDisplayName, StringComparison.OrdinalIgnoreCase);
 
-    private bool HasActiveCanvas =>
-        StudioState.CurrentProjectMode == ProjectMode.Ascii
-            ? StudioState.CurrentAscii is not null
-            : StudioState.CurrentPixel is not null;
+    [Parameter] public int InspectorWidth { get; set; } = DefaultInspectorWidth;
+    [Parameter] public EventCallback<int> InspectorWidthChanged { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -425,6 +434,56 @@
 
     private Task OnUrlKeyDownAsync(KeyboardEventArgs args)
         => args.Key == "Enter" ? LoadFromUrlAsync() : Task.CompletedTask;
+
+    private async Task ToggleMoreOptionsAsync()
+    {
+        _showMoreOptions = !_showMoreOptions;
+        if (_showMoreOptions && InspectorWidth < 540)
+        {
+            await InspectorWidthChanged.InvokeAsync(ExpandedInspectorWidth);
+        }
+        else if (!_showMoreOptions)
+        {
+            await InspectorWidthChanged.InvokeAsync(DefaultInspectorWidth);
+        }
+    }
+
+    private async Task BeginResizeAsync(PointerEventArgs args)
+    {
+        if (args.Button != 0)
+        {
+            return;
+        }
+
+        _dotNetRef ??= DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync(
+            "pixciiWorkspaceResize.start",
+            _resizeHandleRef,
+            _dotNetRef,
+            args.PointerId,
+            args.ClientX,
+            _showMoreOptions ? 540 : DefaultInspectorWidth,
+            800);
+    }
+
+    [JSInvokable]
+    public Task SetInspectorWidth(int width)
+        => InspectorWidthChanged.InvokeAsync(Math.Clamp(width, _showMoreOptions ? 540 : DefaultInspectorWidth, 800));
+
+    private Task OnResizeKeyDown(KeyboardEventArgs args)
+    {
+        var minimum = _showMoreOptions ? 540 : DefaultInspectorWidth;
+        if (args.Key == "ArrowRight")
+        {
+            return InspectorWidthChanged.InvokeAsync(Math.Min(800, InspectorWidth + 20));
+        }
+        else if (args.Key == "ArrowLeft")
+        {
+            return InspectorWidthChanged.InvokeAsync(Math.Max(minimum, InspectorWidth - 20));
+        }
+
+        return Task.CompletedTask;
+    }
 
     private async Task OnModeChangedAsync(ProjectMode mode)
     {
@@ -513,6 +572,17 @@
     {
         StudioState.OnChange -= HandleStateChanged;
         Conversion.OnChange -= HandleConversionChanged;
+        try
+        {
+            await JS.InvokeVoidAsync("pixciiWorkspaceResize.cancel");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (TaskCanceledException)
+        {
+        }
+
         if (_inputAttached)
         {
             try

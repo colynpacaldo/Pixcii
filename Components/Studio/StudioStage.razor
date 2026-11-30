@@ -20,8 +20,8 @@
         <div class="flex flex-wrap items-center gap-2">
             @if (HasActiveCanvas && !string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl))
             {
-                <label class="flex min-h-10 cursor-pointer items-center gap-2 rounded-[4px] border border-[#3e3e3e] px-3 text-xs text-[#f2efe9]">
-                    <input type="checkbox" checked="@_showOriginal" @onchange="OnShowOriginalChanged" />
+                <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 px-2 text-xs text-[#f2efe9]">
+                    <input type="checkbox" checked="@_showOriginal" @onchange="OnShowOriginalChanged" class="accent-[#e5a030]" />
                     Show original
                 </label>
                 @if (_showOriginal)
@@ -83,6 +83,16 @@
                        Class="min-h-10">
                 Redo
             </MudButton>
+            <MudTooltip Text="Touch up">
+                <button type="button"
+                        aria-label="Touch up"
+                        aria-pressed="@StudioState.TouchUpEnabled"
+                        title="Touch up"
+                        @onclick="ToggleTouchUp"
+                        class="px-btn flex min-h-10 min-w-10 items-center justify-center rounded-[4px] border @(StudioState.TouchUpEnabled ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#212121] text-[#bdb8af] hover:border-[#606060] hover:text-[#f2efe9]")">
+                    <MudIcon Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" />
+                </button>
+            </MudTooltip>
         </div>
     </div>
 
@@ -172,7 +182,7 @@
 
             @if (effectiveView == StageViewMode.SideBySide)
             {
-                <div class="m-auto flex flex-wrap items-center justify-center gap-4 lg:gap-6">
+                <div class="pixcii-stage-art m-auto flex flex-wrap items-center justify-center gap-4 lg:gap-6">
                     <div class="flex flex-col items-center gap-1.5">
                         <span class="font-mono text-xs text-[#bdb8af]">Original</span>
                         <div class="overflow-hidden rounded-[6px] border border-[#3e3e3e] bg-[#141414] p-2">
@@ -192,7 +202,7 @@
             }
             else if (effectiveView == StageViewMode.Slider)
             {
-                <div class="@wrapperClass relative m-auto shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e] select-none">
+                <div class="@wrapperClass pixcii-stage-art relative m-auto shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e] select-none">
                     <canvas @ref="_canvasRef" class="block touch-none select-none"></canvas>
 
                     <img src="@Conversion.SourcePreviewDataUrl"
@@ -225,7 +235,7 @@
             }
             else
             {
-                <div class="@wrapperClass relative m-auto shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e]">
+                <div class="@wrapperClass pixcii-stage-art relative m-auto shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e]">
                     <canvas @ref="_canvasRef" class="block touch-none select-none"></canvas>
                 </div>
             }
@@ -290,6 +300,8 @@
     private enum StageViewMode { SideBySide, Slider, Result }
     private sealed record SampleOption(int Index, string Name, string PreviewUrl);
 
+    [Parameter] public int InspectorWidth { get; set; } = 320;
+
     private const long MaxUploadSizeBytes = 5 * 1024 * 1024;
     private const string TouchUpHintStorageKey = "pixcii:touch-up-hint-dismissed:v1";
     private static readonly char[] _quickAsciiGlyphs = ['@', '#', '%', '*', '+', '=', '-', ':', '.', ' '];
@@ -311,6 +323,7 @@
     private bool _showTouchUpHint;
     private StageViewMode? _lastRenderedViewMode;
     private long _lastSyncedRevision = -1;
+    private long _canvasSyncVersion;
     private bool _canvasMounted;
     private bool _emptyDropAttached;
     private string? _lastSourcePreviewDataUrl;
@@ -380,11 +393,12 @@
         }
 
         var effectiveView = GetEffectiveViewMode();
+        var canvasRevision = StudioState.CanvasRevision;
         var includeGridData = !_canvasMounted
-            || _lastSyncedRevision != StudioState.CanvasRevision
+            || _lastSyncedRevision != canvasRevision
             || _lastRenderedViewMode != effectiveView;
 
-        var payload = BuildCanvasPayload(includeGridData);
+        var payload = BuildCanvasPayload(includeGridData, canvasRevision, ++_canvasSyncVersion);
         if (payload is null)
         {
             return;
@@ -394,7 +408,7 @@
         {
             await JS.InvokeVoidAsync("pixciiCanvas.initOrUpdate", _canvasRef, _dotNetRef, payload);
             _canvasMounted = true;
-            _lastSyncedRevision = StudioState.CanvasRevision;
+            _lastSyncedRevision = canvasRevision;
             _lastRenderedViewMode = effectiveView;
         }
         catch (JSDisconnectedException)
@@ -511,7 +525,7 @@
         }
     }
 
-    private object? BuildCanvasPayload(bool includeGridData)
+    private object? BuildCanvasPayload(bool includeGridData, long canvasRevision, long syncVersion)
     {
         var mode = StudioState.CurrentProjectMode;
 
@@ -526,7 +540,8 @@
 
             return new
             {
-                revision = StudioState.CanvasRevision,
+                revision = canvasRevision,
+                syncVersion,
                 mode = "ascii",
                 cols = ascii.Columns,
                 rows = ascii.Rows,
@@ -549,7 +564,8 @@
 
             return new
             {
-                revision = StudioState.CanvasRevision,
+                revision = canvasRevision,
+                syncVersion,
                 mode = "pixel",
                 cols = pixel.Width,
                 rows = pixel.Height,
@@ -619,6 +635,7 @@
 
     private void UndoLastAction() => StudioState.Undo();
     private void RedoLastAction() => StudioState.Redo();
+    private void ToggleTouchUp() => StudioState.SetTouchUpEnabled(!StudioState.TouchUpEnabled);
 
     private void ClearCanvas()
     {

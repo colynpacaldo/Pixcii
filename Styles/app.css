@@ -97,6 +97,32 @@
   border-radius: 2px;
 }
 
+@media (min-width: 1024px) {
+  .pixcii-resizable-inspector {
+    width: var(--px-inspector-width, 320px);
+    max-width: min(800px, calc(100vw - 460px));
+  }
+
+  .pixcii-stage-art {
+    margin-left: auto;
+    margin-right: auto;
+    transform: translateX(var(--px-stage-art-shift, -160px));
+  }
+}
+
+.pixcii-inspector-resize-handle {
+  touch-action: none;
+}
+
+.pixcii-inspector-resize-handle:hover span {
+  background-color: var(--px-accent);
+}
+
+body.pixcii-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
 /* Flat desktop-tool overrides for MudBlazor controls */
 .mud-paper,
 .mud-card,

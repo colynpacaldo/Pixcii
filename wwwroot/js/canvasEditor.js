@@ -22,6 +22,10 @@ window.pixciiCanvas = (() => {
 
     function applyIncomingState(inst, incoming) {
         const prev = inst.state;
+        const nextSyncVersion = incoming.syncVersion ?? 0;
+        if (nextSyncVersion < inst.lastSyncVersion) return;
+        inst.lastSyncVersion = nextSyncVersion;
+
         const nextRevision = incoming.revision ?? 0;
         const dimensionsChanged = prev.cols !== incoming.cols || prev.rows !== incoming.rows || prev.mode !== incoming.mode;
 
@@ -86,6 +90,18 @@ window.pixciiCanvas = (() => {
         };
     }
 
+    function updateStageArtAlignment(inst) {
+        const stageArt = inst.canvas.closest(".pixcii-stage-art");
+        const workspace = inst.canvas.closest(".pixcii-studio-workspace");
+        const inspector = workspace?.querySelector(".pixcii-resizable-inspector");
+        if (stageArt && inspector) {
+            const inspectorWidth = inspector.getBoundingClientRect().width;
+            const artWidth = stageArt.getBoundingClientRect().width;
+            const shift = Math.max(-160, (inspectorWidth + artWidth - window.innerWidth) / 2);
+            stageArt.style.setProperty("--px-stage-art-shift", `${shift}px`);
+        }
+    }
+
     function render(inst) {
         const { canvas, ctx, state } = inst;
         const geo = computeGeometry(inst);
@@ -104,6 +120,8 @@ window.pixciiCanvas = (() => {
         } else {
             renderAscii(inst, geo);
         }
+
+        updateStageArtAlignment(inst);
     }
 
     function renderPixel(inst, geo) {
@@ -511,14 +529,18 @@ window.pixciiCanvas = (() => {
                     dotNetRef,
                     state: createEmptyState(),
                     lastRevision: -1,
+                    lastSyncVersion: -1,
                     isDrawing: false,
                     strokeChanged: false,
                     lastCell: null,
                     hoverCell: null,
                     geometry: null,
-                    cleanup: null
+                    cleanup: null,
+                    onWindowResize: null
                 };
                 instances.set(canvasEl, inst);
+                inst.onWindowResize = () => updateStageArtAlignment(inst);
+                window.addEventListener("resize", inst.onWindowResize);
                 attachEvents(inst);
             } else if (dotNetRef) {
                 inst.dotNetRef = dotNetRef;
@@ -533,6 +555,7 @@ window.pixciiCanvas = (() => {
             const inst = instances.get(canvasEl);
             if (!inst) return;
             inst.cleanup?.();
+            window.removeEventListener("resize", inst.onWindowResize);
             instances.delete(canvasEl);
         },
 

@@ -204,6 +204,71 @@ window.pixciiInput = (() => {
     };
 })();
 
+window.pixciiWorkspaceResize = (() => {
+    let activeResize = null;
+
+    function stopResize(commit) {
+        if (!activeResize) return;
+
+        const resize = activeResize;
+        activeResize = null;
+        window.removeEventListener("pointermove", resize.onMove);
+        window.removeEventListener("pointerup", resize.onEnd);
+        window.removeEventListener("pointercancel", resize.onEnd);
+        document.body.classList.remove("pixcii-resizing");
+
+        if (commit) {
+            resize.dotNetRef.invokeMethodAsync("SetInspectorWidth", Math.round(resize.width))
+                .catch((error) => console.error("Could not save inspector width.", error));
+        }
+    }
+
+    return {
+        start: function (handle, dotNetRef, pointerId, startX, minWidth, maxWidth) {
+            stopResize(false);
+            const root = handle?.parentElement;
+            if (!root || !dotNetRef) return;
+
+            const initialWidth = root.getBoundingClientRect().width;
+            const availableMax = Math.max(minWidth, Math.min(maxWidth, window.innerWidth - 460));
+            const resize = {
+                dotNetRef,
+                pointerId,
+                startX,
+                initialWidth,
+                width: initialWidth,
+                minWidth,
+                maxWidth: availableMax,
+                onMove: null,
+                onEnd: null
+            };
+
+            resize.onMove = (event) => {
+                if (event.pointerId !== resize.pointerId) return;
+                resize.width = Math.max(
+                    resize.minWidth,
+                    Math.min(resize.maxWidth, resize.initialWidth + event.clientX - resize.startX)
+                );
+                root.style.setProperty("--px-inspector-width", `${resize.width}px`);
+            };
+            resize.onEnd = (event) => {
+                if (event.pointerId !== resize.pointerId) return;
+                stopResize(true);
+            };
+
+            activeResize = resize;
+            document.body.classList.add("pixcii-resizing");
+            window.addEventListener("pointermove", resize.onMove);
+            window.addEventListener("pointerup", resize.onEnd);
+            window.addEventListener("pointercancel", resize.onEnd);
+        },
+
+        cancel: function () {
+            stopResize(false);
+        }
+    };
+})();
+
 window.pixciiAuth = {
     postJson: async function (url, payload) {
         try {
