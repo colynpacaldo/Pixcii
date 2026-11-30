@@ -68,7 +68,7 @@
         </div>
     </section>
 
-    <section class="border-b border-[#2d2d2d] py-4">
+    <section class="border-b border-[#2d2d2d] px-2 py-4 @(ControlsDisabled ? "opacity-50 pointer-events-none select-none" : "")" aria-disabled="@ControlsDisabled">
         <h2 class="mb-3 mt-0 flex items-center gap-2 text-sm font-semibold text-[#f2efe9]">
             <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#e5a030] text-xs font-bold text-[#14110b]">2</span>
             Pick a style
@@ -76,9 +76,10 @@
 
         <div class="grid grid-cols-2 gap-2">
             <button type="button"
+                    disabled="@ControlsDisabled"
                     aria-pressed="@(StudioState.CurrentProjectMode == ProjectMode.PixelArt)"
                     @onclick="() => OnModeChangedAsync(ProjectMode.PixelArt)"
-                    class="@(StudioState.CurrentProjectMode == ProjectMode.PixelArt ? "border-[#e5a030] bg-[#e5a030]/10" : "border-[#3e3e3e] bg-[#212121] hover:border-[#606060]") flex min-h-28 flex-col items-center justify-center gap-2 rounded-[8px] border p-3 text-center">
+                    class="@(StudioState.CurrentProjectMode == ProjectMode.PixelArt ? "border-[#e5a030] bg-[#e5a030]/10" : "border-[#3e3e3e] bg-[#212121] hover:border-[#606060]") flex min-h-28 flex-col items-center justify-center gap-2 rounded-[8px] border p-3 text-center disabled:cursor-not-allowed">
                 <span class="grid h-10 w-10 grid-cols-3 gap-0.5 overflow-hidden rounded border border-[#3e3e3e] bg-[#141414] p-1">
                     <span class="bg-[#e5a030]"></span><span class="bg-[#2e8b78]"></span><span class="bg-[#e5a030]"></span>
                     <span class="bg-[#2e8b78]"></span><span class="bg-[#d65b4a]"></span><span class="bg-[#2e8b78]"></span>
@@ -89,9 +90,10 @@
             </button>
 
             <button type="button"
+                    disabled="@ControlsDisabled"
                     aria-pressed="@(StudioState.CurrentProjectMode == ProjectMode.Ascii)"
                     @onclick="() => OnModeChangedAsync(ProjectMode.Ascii)"
-                    class="@(StudioState.CurrentProjectMode == ProjectMode.Ascii ? "border-[#e5a030] bg-[#e5a030]/10" : "border-[#3e3e3e] bg-[#212121] hover:border-[#606060]") flex min-h-28 flex-col items-center justify-center gap-2 rounded-[8px] border p-3 text-center">
+                    class="@(StudioState.CurrentProjectMode == ProjectMode.Ascii ? "border-[#e5a030] bg-[#e5a030]/10" : "border-[#3e3e3e] bg-[#212121] hover:border-[#606060]") flex min-h-28 flex-col items-center justify-center gap-2 rounded-[8px] border p-3 text-center disabled:cursor-not-allowed">
                 <span class="flex h-10 w-10 items-center justify-center rounded border border-[#3e3e3e] bg-[#141414] font-mono text-[10px] leading-tight text-[#e5a030]">@("#%@*+")</span>
                 <span class="text-sm font-semibold text-[#f2efe9]">Text art</span>
                 <span class="text-[11px] text-[#bdb8af]">Made from characters</span>
@@ -100,12 +102,13 @@
 
         @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
         {
-            <div class="mt-4">
+            <div class="mt-4 px-1">
                 <div class="mb-1 flex items-center justify-between text-xs text-[#bdb8af]">
                     <span>Detail</span>
                     <span class="font-mono text-[#f2efe9]">@Conversion.AsciiWidth columns</span>
                 </div>
                 <MudSlider T="int"
+                           Disabled="@ControlsDisabled"
                            Value="Conversion.AsciiWidth"
                            ValueChanged="OnAsciiWidthChanged"
                            Min="16"
@@ -117,12 +120,13 @@
         }
         else
         {
-            <div class="mt-4">
+            <div class="mt-4 px-1">
                 <div class="mb-1 flex items-center justify-between text-xs text-[#bdb8af]">
                     <span>Detail</span>
                     <span class="font-mono text-[#f2efe9]">@Conversion.PixelGridSize&times;@Conversion.PixelGridSize</span>
                 </div>
                 <MudSlider T="int"
+                           Disabled="@ControlsDisabled"
                            Value="Conversion.PixelGridSize"
                            ValueChanged="OnPixelGridSizeChanged"
                            Min="8"
@@ -134,11 +138,12 @@
         }
     </section>
 
-    <section class="pt-3">
+    <section class="px-2 pt-3 @(ControlsDisabled ? "opacity-50 pointer-events-none select-none" : "")" aria-disabled="@ControlsDisabled">
         <button type="button"
+                disabled="@ControlsDisabled"
                 aria-expanded="@_showMoreOptions"
                 @onclick="ToggleMoreOptions"
-                class="flex min-h-11 w-full items-center gap-2 text-left text-sm font-semibold text-[#f2efe9] hover:text-[#e5a030]">
+                class="flex min-h-11 w-full items-center gap-2 text-left text-sm font-semibold text-[#f2efe9] hover:text-[#e5a030] disabled:cursor-not-allowed">
             <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#e5a030] text-xs font-bold text-[#14110b]">3</span>
             <span>More options</span>
             <MudIcon Class="ml-auto" Icon="@(_showMoreOptions ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small" />
@@ -147,12 +152,12 @@
         @if (_showMoreOptions)
         {
             <div class="mt-3 flex flex-col gap-4">
-                <section class="px-well flex flex-col gap-3 p-3">
+                <section class="px-well flex flex-col gap-3 p-4">
                     <div class="flex items-center justify-between">
                         <span class="text-sm font-semibold text-[#f2efe9]">Adjust the picture</span>
                         @if (Conversion.HasModifiedConversionSettings)
                         {
-                            <button type="button" @onclick="ResetAdjustmentsAsync" class="text-xs text-[#e5a030] hover:underline">Reset</button>
+                            <button type="button" disabled="@ControlsDisabled" @onclick="ResetAdjustmentsAsync" class="text-xs text-[#e5a030] hover:underline disabled:cursor-not-allowed">Reset</button>
                         }
                     </div>
 
@@ -163,7 +168,7 @@
                                 <span>Text shape</span>
                                 <span>@Conversion.FontAspectRatio.ToString("0.00", CultureInfo.InvariantCulture)</span>
                             </div>
-                            <MudSlider T="double" Value="Conversion.FontAspectRatio" ValueChanged="OnFontAspectRatioChanged" Min="0.35" Max="1.00" Step="0.05" Color="Color.Primary" />
+                            <MudSlider T="double" Disabled="@ControlsDisabled" Value="Conversion.FontAspectRatio" ValueChanged="OnFontAspectRatioChanged" Min="0.35" Max="1.00" Step="0.05" Color="Color.Primary" />
                         </div>
                     }
 
@@ -171,27 +176,27 @@
                         <div class="mb-1 flex justify-between text-xs text-[#bdb8af]">
                             <span>Brightness</span><span>@Conversion.Brightness.ToString("0.00", CultureInfo.InvariantCulture)</span>
                         </div>
-                        <MudSlider T="float" Value="Conversion.Brightness" ValueChanged="OnBrightnessChanged" Min="0.30f" Max="2.00f" Step="0.05f" Color="Color.Primary" />
+                        <MudSlider T="float" Disabled="@ControlsDisabled" Value="Conversion.Brightness" ValueChanged="OnBrightnessChanged" Min="0.30f" Max="2.00f" Step="0.05f" Color="Color.Primary" />
                     </div>
                     <div>
                         <div class="mb-1 flex justify-between text-xs text-[#bdb8af]">
                             <span>Contrast</span><span>@Conversion.Contrast.ToString("0.00", CultureInfo.InvariantCulture)</span>
                         </div>
-                        <MudSlider T="float" Value="Conversion.Contrast" ValueChanged="OnContrastChanged" Min="0.30f" Max="2.00f" Step="0.05f" Color="Color.Primary" />
+                        <MudSlider T="float" Disabled="@ControlsDisabled" Value="Conversion.Contrast" ValueChanged="OnContrastChanged" Min="0.30f" Max="2.00f" Step="0.05f" Color="Color.Primary" />
                     </div>
-                    <MudSwitch T="bool" Value="Conversion.InvertBrightness" ValueChanged="OnInvertChanged" Color="Color.Primary" Label="Invert light and dark" Size="Size.Small" />
+                    <MudSwitch T="bool" Disabled="@ControlsDisabled" Value="Conversion.InvertBrightness" ValueChanged="OnInvertChanged" Color="Color.Primary" Label="Invert light and dark" Size="Size.Small" />
                 </section>
 
                 @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
                 {
-                    <section class="px-well flex flex-col gap-3 p-3">
+                    <section class="px-well flex flex-col gap-3 p-4">
                         <div class="text-sm font-semibold text-[#f2efe9]">Text style</div>
                         <div class="grid grid-cols-2 gap-2">
                             @foreach (var preset in _quickPresets)
                             {
                                 var active = Conversion.ActivePreset == preset.Preset;
                                 <button type="button"
-                                        disabled="@(Conversion.SourceBytes is null)"
+                                        disabled="@(ControlsDisabled || Conversion.SourceBytes is null)"
                                         @onclick="() => ApplyPresetAsync(preset.Preset)"
                                         class="@(active ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#262626] text-[#f2efe9] hover:bg-[#2e2e2e]") min-h-10 rounded-[4px] border px-2 text-xs font-medium disabled:opacity-50">
                                     @preset.Label
@@ -200,6 +205,7 @@
                         </div>
 
                         <MudSelect T="string"
+                                   Disabled="@ControlsDisabled"
                                    Label="Text style"
                                    Variant="Variant.Outlined"
                                    Margin="Margin.Dense"
@@ -214,6 +220,7 @@
                         @if (Conversion.RampPreset == "Custom")
                         {
                             <MudTextField T="string"
+                                          Disabled="@ControlsDisabled"
                                           Label="Custom text style"
                                           Variant="Variant.Outlined"
                                           Margin="Margin.Dense"
@@ -221,8 +228,9 @@
                                           ValueChanged="OnCustomRampChanged"
                                           HelperText="Darkest character first, lightest last." />
                         }
-                        <MudSwitch T="bool" Value="Conversion.EdgeAware" ValueChanged="OnEdgeAwareChanged" Color="Color.Primary" Label="Emphasize edges" Size="Size.Small" />
+                        <MudSwitch T="bool" Disabled="@ControlsDisabled" Value="Conversion.EdgeAware" ValueChanged="OnEdgeAwareChanged" Color="Color.Primary" Label="Emphasize edges" Size="Size.Small" />
                         <MudSelect T="AsciiColorMode"
+                                   Disabled="@ControlsDisabled"
                                    Label="Text color"
                                    Variant="Variant.Outlined"
                                    Margin="Margin.Dense"
@@ -233,6 +241,7 @@
                             <MudSelectItem Value="AsciiColorMode.Monochrome">One color</MudSelectItem>
                         </MudSelect>
                         <MudToggleGroup T="bool"
+                                        Disabled="@ControlsDisabled"
                                         Value="Conversion.LightBackground"
                                         ValueChanged="OnLightBackgroundChanged"
                                         Color="Color.Primary"
@@ -248,10 +257,11 @@
                 }
                 else
                 {
-                    <section class="px-well flex flex-col gap-3 p-3">
+                    <section class="px-well flex flex-col gap-3 p-4">
                         <div class="text-sm font-semibold text-[#f2efe9]">Colors</div>
                         <div class="flex items-end gap-2">
                             <MudSelect T="Guid"
+                                       Disabled="@ControlsDisabled"
                                        Label="Color palette"
                                        Variant="Variant.Outlined"
                                        Margin="Margin.Dense"
@@ -264,18 +274,20 @@
                             </MudSelect>
                             <MudTooltip Text="Create a palette or import one">
                                 <button type="button"
+                                        disabled="@ControlsDisabled"
                                         @onclick="OpenCreatePaletteDialogAsync"
-                                        class="px-btn min-h-10 shrink-0 rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-2 text-xs text-[#f2efe9] hover:bg-[#2e2e2e]">
+                                        class="px-btn min-h-10 shrink-0 rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-2 text-xs text-[#f2efe9] hover:bg-[#2e2e2e] disabled:cursor-not-allowed">
                                     + Add
                                 </button>
                             </MudTooltip>
                             @if (CanDeleteSelectedPalette)
                             {
                                 <button type="button"
+                                        disabled="@ControlsDisabled"
                                         aria-label="Delete this custom palette"
                                         title="Delete this custom palette"
                                         @onclick="DeleteSelectedPaletteAsync"
-                                        class="px-btn min-h-10 shrink-0 rounded-[4px] border border-[#3e3e3e] px-2 text-xs text-[#e07a72] hover:border-[#c95a52]">
+                                        class="px-btn min-h-10 shrink-0 rounded-[4px] border border-[#3e3e3e] px-2 text-xs text-[#e07a72] hover:border-[#c95a52] disabled:cursor-not-allowed">
                                     Delete
                                 </button>
                             }
@@ -286,16 +298,17 @@
                                 @foreach (var hex in Conversion.ActivePaletteColors)
                                 {
                                     <button type="button"
+                                            disabled="@ControlsDisabled"
                                             @onclick="() => SelectPaintColor(hex)"
                                             aria-label="@($"Choose color {hex}")"
                                             title="@hex"
-                                            class="h-8 w-8 rounded-[4px] border border-[#3e3e3e]"
+                                            class="h-8 w-8 rounded-[4px] border border-[#3e3e3e] disabled:cursor-not-allowed"
                                             style="@($"background-color:{hex}")">
                                     </button>
                                 }
                             </div>
                         }
-                        <MudSwitch T="bool" Value="Conversion.ApplyDithering" ValueChanged="OnDitheringChanged" Color="Color.Primary" Label="Blend nearby colors" Size="Size.Small" />
+                        <MudSwitch T="bool" Disabled="@ControlsDisabled" Value="Conversion.ApplyDithering" ValueChanged="OnDitheringChanged" Color="Color.Primary" Label="Blend nearby colors" Size="Size.Small" />
                     </section>
                 }
             </div>
@@ -342,6 +355,10 @@
     private string? _currentUserDisplayName;
     private CustomPalette? SelectedPalette =>
         Conversion.Palettes.FirstOrDefault(palette => palette.Id == Conversion.SelectedPaletteId);
+    private bool HasActiveCanvas =>
+        (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is not null) ||
+        (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is not null);
+    private bool ControlsDisabled => Conversion.SourceBytes is null && !HasActiveCanvas;
     private bool CanDeleteSelectedPalette =>
         SelectedPalette is { } palette
         && !string.Equals(palette.CreatedBy, "Pixcii Built-in", StringComparison.OrdinalIgnoreCase)
