@@ -51,12 +51,12 @@ window.pixciiCanvas = (() => {
     }
 
     function computeGeometry(inst) {
-        const { state, ctx } = inst;
+        const { state } = inst;
         const dpr = window.devicePixelRatio || 1;
         const zoom = state.zoomPercent / 100.0;
+        const baseWidth = 448;
 
         if (state.mode === "pixel") {
-            const baseWidth = Math.min(520, Math.max(280, state.cols * 10));
             const cssWidth = Math.max(1, Math.round(baseWidth * zoom));
             const cssHeight = Math.max(1, Math.round(cssWidth * (state.rows / state.cols)));
             return {
@@ -71,11 +71,9 @@ window.pixciiCanvas = (() => {
             };
         }
 
-        ctx.font = `${state.fontSizePx}px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
-        const measured = ctx.measureText("M").width || state.fontSizePx * 0.6;
-        const cellW = Math.max(4, Math.round(measured));
-        const cellH = Math.max(6, cellW * 2);
-        const cssWidth = Math.max(1, Math.round(state.cols * cellW * zoom));
+        const cellW = baseWidth / state.cols;
+        const cellH = cellW * 2;
+        const cssWidth = Math.max(1, Math.round(baseWidth * zoom));
         const cssHeight = Math.max(1, Math.round(state.rows * cellH * zoom));
 
         return {

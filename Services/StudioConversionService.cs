@@ -61,11 +61,15 @@ public sealed partial class StudioConversionService(
         EdgeAware;
 
     public string[] ActivePaletteColors =>
-        Palettes.FirstOrDefault(p => p.Id == SelectedPaletteId)?.HexColors
-        ?? ["#0F380F", "#306230", "#8BAC0F", "#9BBC0F"];
+        SelectedPaletteId == Guid.Empty
+            ? []
+            : Palettes.FirstOrDefault(p => p.Id == SelectedPaletteId)?.HexColors
+              ?? ["#0F380F", "#306230", "#8BAC0F", "#9BBC0F"];
 
     public string SelectedPaletteName =>
-        Palettes.FirstOrDefault(p => p.Id == SelectedPaletteId)?.Name ?? "PICO-8";
+        SelectedPaletteId == Guid.Empty
+            ? "Original colors"
+            : Palettes.FirstOrDefault(p => p.Id == SelectedPaletteId)?.Name ?? "Original colors";
 
     public string CurrentRamp => RampPreset == "Custom"
         ? (string.IsNullOrEmpty(CustomRamp) ? AsciiRamps.Standard : CustomRamp)
@@ -86,14 +90,13 @@ public sealed partial class StudioConversionService(
         Palettes = await projectService.GetPalettesAsync();
         if (Palettes.Count > 0)
         {
-            if (selectPaletteId.HasValue && Palettes.Any(p => p.Id == selectPaletteId.Value))
+            if (selectPaletteId.HasValue && (selectPaletteId.Value == Guid.Empty || Palettes.Any(p => p.Id == selectPaletteId.Value)))
             {
                 SelectedPaletteId = selectPaletteId.Value;
             }
-            else if (SelectedPaletteId == Guid.Empty || !Palettes.Any(p => p.Id == SelectedPaletteId))
+            else if (SelectedPaletteId != Guid.Empty && !Palettes.Any(p => p.Id == SelectedPaletteId))
             {
-                var pico8 = Palettes.FirstOrDefault(p => p.Name == "PICO-8") ?? Palettes[0];
-                SelectedPaletteId = pico8.Id;
+                SelectedPaletteId = Guid.Empty;
             }
         }
 
@@ -370,7 +373,6 @@ public sealed partial class StudioConversionService(
         }
 
         ActivePreset = preset;
-        FontAspectRatio = 0.50;
         InvertBrightness = false;
 
         switch (preset)
@@ -381,7 +383,6 @@ public sealed partial class StudioConversionService(
                 CustomRamp = AsciiRamps.Standard;
                 AsciiColorMode = AsciiColorMode.FullColorHtml;
                 EdgeAware = true;
-                AsciiWidth = 80;
                 Brightness = 1.05f;
                 Contrast = 1.15f;
                 break;
@@ -392,7 +393,6 @@ public sealed partial class StudioConversionService(
                 CustomRamp = AsciiRamps.Dense;
                 AsciiColorMode = AsciiColorMode.Monochrome;
                 EdgeAware = false;
-                AsciiWidth = 88;
                 Brightness = 1.00f;
                 Contrast = 1.20f;
                 break;
@@ -403,7 +403,6 @@ public sealed partial class StudioConversionService(
                 CustomRamp = AsciiRamps.Standard;
                 AsciiColorMode = AsciiColorMode.MatrixGreen;
                 EdgeAware = true;
-                AsciiWidth = 72;
                 Brightness = 1.05f;
                 Contrast = 1.20f;
                 break;
@@ -414,7 +413,6 @@ public sealed partial class StudioConversionService(
                 CustomRamp = AsciiRamps.Blocks;
                 AsciiColorMode = AsciiColorMode.FullColorHtml;
                 EdgeAware = false;
-                AsciiWidth = 64;
                 Brightness = 1.00f;
                 Contrast = 1.10f;
                 break;

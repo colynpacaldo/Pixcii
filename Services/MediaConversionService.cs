@@ -207,12 +207,8 @@ public sealed class MediaConversionService
     {
         ArgumentNullException.ThrowIfNull(imageStream);
 
-        if (hexPalette is null || hexPalette.Count == 0)
-        {
-            throw new ArgumentException("At least one hex palette color is required.", nameof(hexPalette));
-        }
-
-        var palette = ParsePalette(hexPalette);
+        var useOriginalColors = hexPalette is null || hexPalette.Count == 0;
+        var palette = useOriginalColors ? [] : ParsePalette(hexPalette!);
         var clampedGrid = Math.Clamp(gridSize, 4, 256);
         var clampedBrightness = Math.Clamp(brightness, 0.1f, 3.0f);
         var clampedContrast = Math.Clamp(contrast, 0.1f, 3.0f);
@@ -254,7 +250,24 @@ public sealed class MediaConversionService
         var hexGrid = new string[targetHeight, targetWidth];
         using var quantized = new Image<Rgba32>(targetWidth, targetHeight);
 
-        if (applyDithering)
+        if (useOriginalColors)
+        {
+            source.ProcessPixelRows(quantized, (srcAccessor, dstAccessor) =>
+            {
+                for (var y = 0; y < srcAccessor.Height; y++)
+                {
+                    var srcRow = srcAccessor.GetRowSpan(y);
+                    var dstRow = dstAccessor.GetRowSpan(y);
+                    for (var x = 0; x < srcAccessor.Width; x++)
+                    {
+                        var pixel = srcRow[x];
+                        dstRow[x] = pixel;
+                        hexGrid[y, x] = $"#{pixel.R:X2}{pixel.G:X2}{pixel.B:X2}";
+                    }
+                }
+            });
+        }
+        else if (applyDithering)
         {
             QuantizeWithFloydSteinberg(source, quantized, palette, hexGrid);
         }

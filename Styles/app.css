@@ -225,6 +225,36 @@ body.pixcii-resizing {
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
+.mud-slider .mud-slider-input::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  box-shadow: none !important;
+}
+
+.mud-slider .mud-slider-input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  box-shadow: none !important;
+}
+
+.mud-slider.mud-disabled .mud-slider-input::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  box-shadow: none !important;
+}
+
+.mud-slider.mud-disabled .mud-slider-input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  box-shadow: none !important;
+}
+
+.mud-slider-thumb,
+.mud-slider-thumb::before,
+.mud-slider-thumb::after {
+  box-shadow: none !important;
+}
+
 @media (max-width: 639px) {
   .px-btn,
   .mud-button-root.mud-button,

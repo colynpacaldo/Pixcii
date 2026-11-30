@@ -267,6 +267,7 @@
                                        Margin="Margin.Dense"
                                        Value="Conversion.SelectedPaletteId"
                                        ValueChanged="OnPaletteChanged">
+                                <MudSelectItem Value="@Guid.Empty">Original colors</MudSelectItem>
                                 @foreach (var palette in Conversion.Palettes)
                                 {
                                     <MudSelectItem Value="@palette.Id">@palette.Name</MudSelectItem>

@@ -20,7 +20,7 @@
         <div class="flex flex-wrap items-center gap-2">
             @if (HasActiveCanvas && !string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl))
             {
-                <label class="flex h-10 cursor-pointer items-center justify-center gap-2 px-2 text-xs leading-none text-[#f2efe9]">
+                <label class="flex h-10 flex-row cursor-pointer items-center justify-center gap-2 whitespace-nowrap px-2 text-xs leading-none text-[#f2efe9]">
                     <input type="checkbox" checked="@_showOriginal" @onchange="OnShowOriginalChanged" class="m-0 block h-4 w-4 shrink-0 cursor-pointer accent-[#e5a030]" />
                     <span class="inline-flex items-center leading-none">Show original</span>
                 </label>
