@@ -144,6 +144,61 @@ app.MapPost("/auth/logout", async (HttpContext httpContext) =>
     return Results.Ok();
 });
 
+app.MapPost("/auth/update-credentials", async (
+    UpdateCredentialsRequest request,
+    HttpContext httpContext,
+    AccountService accountService,
+    CancellationToken ct) =>
+{
+    var currentUser = UserSessionService.FromPrincipal(httpContext.User);
+    if (currentUser is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var (success, error, updatedUser) = await accountService.UpdateAccountCredentialsAsync(
+        currentUser.Id,
+        request.CurrentPassword,
+        request.Username,
+        request.Email,
+        request.NewPassword,
+        ct);
+
+    if (!success || updatedUser is null)
+    {
+        return Results.BadRequest(new { error = error ?? "Failed to update account settings." });
+    }
+
+    var principal = AccountService.BuildClaimsPrincipal(updatedUser);
+    await httpContext.SignInAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme,
+        principal,
+        new AuthenticationProperties { IsPersistent = true });
+
+    return Results.Ok(new { updatedUser.Id, updatedUser.Username, updatedUser.DisplayName });
+});
+
+app.MapPost("/auth/delete-account", async (
+    HttpContext httpContext,
+    AccountService accountService,
+    CancellationToken ct) =>
+{
+    var currentUser = UserSessionService.FromPrincipal(httpContext.User);
+    if (currentUser is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    var (success, error) = await accountService.DeleteAccountAsync(currentUser.Id, ct);
+    if (!success)
+    {
+        return Results.BadRequest(new { error = error ?? "Failed to delete account." });
+    }
+
+    await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.Ok();
+});
+
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
@@ -152,3 +207,4 @@ app.Run();
 
 internal sealed record RegisterRequest(string Username, string DisplayName, string Email, string Password);
 internal sealed record LoginRequest(string Username, string Password);
+internal sealed record UpdateCredentialsRequest(string CurrentPassword, string Username, string Email, string? NewPassword);

@@ -201,4 +201,114 @@ public sealed partial class AccountService(IDbContextFactory<AppDbContext> dbFac
 
         return (true, null, new PrivateUserProfile(user.Id, user.Username, user.DisplayName, user.Email, user.Bio, user.CreatedAt));
     }
+
+    public async Task<(bool Success, string? Error, UserAccount? User)> UpdateAccountCredentialsAsync(
+        Guid userId,
+        string currentPassword,
+        string newUsername,
+        string newEmail,
+        string? newPassword,
+        CancellationToken ct = default)
+    {
+        if (userId == Guid.Empty)
+        {
+            return (false, "Sign in to update account settings.", null);
+        }
+
+        if (string.IsNullOrEmpty(currentPassword))
+        {
+            return (false, "Current password is required to save account changes.", null);
+        }
+
+        var trimmedUser = newUsername?.Trim() ?? string.Empty;
+        if (!UsernameRegex().IsMatch(trimmedUser))
+        {
+            return (false, "Username must be 3–40 characters (letters, numbers, _, -, .).", null);
+        }
+
+        var trimmedEmail = newEmail?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmedEmail) || trimmedEmail.Length > 254 || !EmailValidator.IsValid(trimmedEmail) || !trimmedEmail.Contains('.'))
+        {
+            return (false, "Please enter a valid email address.", null);
+        }
+
+        if (!string.IsNullOrEmpty(newPassword) && (newPassword.Length < 8 || !newPassword.Any(char.IsLetter) || !newPassword.Any(char.IsDigit)))
+        {
+            return (false, "New password must be at least 8 characters and include a letter and a number.", null);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user is null)
+        {
+            return (false, "Account not found.", null);
+        }
+
+        var verification = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, currentPassword);
+        if (verification == PasswordVerificationResult.Failed)
+        {
+            return (false, "Current password is incorrect.", null);
+        }
+
+        var normalizedUser = trimmedUser.ToLowerInvariant();
+        if (!string.Equals(user.NormalizedUsername, normalizedUser, StringComparison.Ordinal))
+        {
+            var usernameTaken = await db.Users.AnyAsync(u => u.Id != userId && u.NormalizedUsername == normalizedUser, ct);
+            if (usernameTaken)
+            {
+                return (false, "That username is already taken.", null);
+            }
+
+            user.Username = trimmedUser;
+            user.NormalizedUsername = normalizedUser;
+        }
+
+        var normalizedEmail = trimmedEmail.ToLowerInvariant();
+        if (!string.Equals(user.NormalizedEmail, normalizedEmail, StringComparison.Ordinal))
+        {
+            var emailTaken = await db.Users.AnyAsync(u => u.Id != userId && u.NormalizedEmail == normalizedEmail, ct);
+            if (emailTaken)
+            {
+                return (false, "An account with that email already exists.", null);
+            }
+
+            user.Email = trimmedEmail;
+            user.NormalizedEmail = normalizedEmail;
+        }
+
+        if (!string.IsNullOrEmpty(newPassword))
+        {
+            user.PasswordHash = _passwordHasher.HashPassword(user, newPassword);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return (true, null, user);
+    }
+
+    public async Task<(bool Success, string? Error)> DeleteAccountAsync(Guid userId, CancellationToken ct = default)
+    {
+        if (userId == Guid.Empty)
+        {
+            return (false, "Sign in to delete your account.");
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user is null)
+        {
+            return (false, "Account not found.");
+        }
+
+        var ownedProjects = await db.StudioProjects
+            .Where(p => p.OwnerId == userId)
+            .ToListAsync(ct);
+        if (ownedProjects.Count > 0)
+        {
+            db.StudioProjects.RemoveRange(ownedProjects);
+        }
+
+        db.Users.Remove(user);
+        await db.SaveChangesAsync(ct);
+        return (true, null);
+    }
 }

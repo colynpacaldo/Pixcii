@@ -73,15 +73,11 @@
                     @onchange="OnSortSelectChanged"
                     class="px-control h-10 w-44 cursor-pointer rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-3 text-sm text-[#f2efe9] focus:border-[#e5a030] focus:outline-none">
                 <option value="Newest">Newest</option>
-                @if (_selectedFilter == "Mine")
+                <option value="Oldest">Oldest</option>
+                @if (IsMineFilterActive)
                 {
-                    <option value="Oldest">Oldest</option>
                     <option value="Public">Public</option>
                     <option value="Private">Private</option>
-                }
-                else
-                {
-                    <option value="MostRemixed">Most remixed</option>
                 }
             </select>
             <span class="font-mono text-xs text-[#bdb8af]">
@@ -270,6 +266,10 @@
     private Guid? _forkingProjectId;
     private Guid? _deletingProjectId;
 
+    private bool IsMineFilterActive =>
+        string.Equals(_selectedFilter, "Mine", StringComparison.OrdinalIgnoreCase)
+        || (string.Equals(FilterQuery, "Mine", StringComparison.OrdinalIgnoreCase) && _currentUser is not null);
+
     private IReadOnlyList<StudioProject> VisibleProjects
     {
         get
@@ -280,7 +280,7 @@
                 || project.AuthorName.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase)
                 || GetAttributionLabel(project).Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase));
 
-            if (_selectedFilter == "Mine")
+            if (IsMineFilterActive)
             {
                 query = _sortOption switch
                 {
@@ -289,6 +289,10 @@
                     "Oldest" => query.OrderBy(p => p.UpdatedAt),
                     _ => query.OrderByDescending(p => p.UpdatedAt)
                 };
+            }
+            else if (_sortOption == "Oldest")
+            {
+                query = query.OrderBy(p => p.UpdatedAt);
             }
 
             return query.ToArray();
@@ -318,12 +322,17 @@
 
     private async Task OnFilterChanged(string? filter)
     {
-        _selectedFilter = string.IsNullOrWhiteSpace(filter) ? "All" : filter;
+        if (string.IsNullOrWhiteSpace(filter))
+        {
+            return;
+        }
+
+        _selectedFilter = filter;
         if (_selectedFilter == "Mine" && _sortOption == "MostRemixed")
         {
             _sortOption = "Newest";
         }
-        else if (_selectedFilter != "Mine" && _sortOption is "Oldest" or "Public" or "Private")
+        else if (_selectedFilter != "Mine" && _sortOption is "Public" or "Private")
         {
             _sortOption = "Newest";
         }

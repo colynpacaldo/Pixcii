@@ -35,7 +35,11 @@
                     <MudTextField T="string"
                                   @bind-Value="_loginPassword"
                                   Label="Password"
-                                  InputType="InputType.Password"
+                                  InputType="@(_showLoginPassword ? InputType.Text : InputType.Password)"
+                                  Adornment="Adornment.End"
+                                  AdornmentIcon="@(_showLoginPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                                  AdornmentAriaLabel="Show or hide password"
+                                  OnAdornmentClick="() => _showLoginPassword = !_showLoginPassword"
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense"
                                   Immediate="true"
@@ -84,7 +88,11 @@
                     <MudTextField T="string"
                                   @bind-Value="_regPassword"
                                   Label="Password"
-                                  InputType="InputType.Password"
+                                  InputType="@(_showRegPassword ? InputType.Text : InputType.Password)"
+                                  Adornment="Adornment.End"
+                                  AdornmentIcon="@(_showRegPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                                  AdornmentAriaLabel="Show or hide password"
+                                  OnAdornmentClick="() => _showRegPassword = !_showRegPassword"
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense"
                                   Immediate="true"
@@ -93,7 +101,11 @@
                     <MudTextField T="string"
                                   @bind-Value="_regConfirmPassword"
                                   Label="Confirm password"
-                                  InputType="InputType.Password"
+                                  InputType="@(_showRegConfirmPassword ? InputType.Text : InputType.Password)"
+                                  Adornment="Adornment.End"
+                                  AdornmentIcon="@(_showRegConfirmPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                                  AdornmentAriaLabel="Show or hide confirm password"
+                                  OnAdornmentClick="() => _showRegConfirmPassword = !_showRegConfirmPassword"
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense"
                                   Immediate="true"
@@ -140,12 +152,15 @@
 
     private string _loginUsername = string.Empty;
     private string _loginPassword = string.Empty;
+    private bool _showLoginPassword;
 
     private string _regUsername = string.Empty;
     private string _regDisplayName = string.Empty;
     private string _regEmail = string.Empty;
     private string _regPassword = string.Empty;
     private string _regConfirmPassword = string.Empty;
+    private bool _showRegPassword;
+    private bool _showRegConfirmPassword;
 
     protected override void OnInitialized()
     {

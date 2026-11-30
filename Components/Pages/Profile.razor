@@ -7,11 +7,12 @@
 @inject NavigationManager Navigation
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 
 <PageTitle>Pixcii — @PageHeading</PageTitle>
 
 <div class="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[#111111]">
-    <div class="pixcii-workspace min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-5 pb-10 pt-8 sm:px-8 sm:pb-12 sm:pt-10">
+    <div style="padding: 32px 24px 40px;" class="pixcii-workspace min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div class="mx-auto flex w-full max-w-6xl flex-col gap-8">
             @if (_isLoading)
             {
@@ -53,7 +54,7 @@
             }
             else
             {
-                <section class="px-panel flex flex-col gap-5 p-6 sm:p-8">
+                <section style="padding: 24px;" class="px-panel flex flex-col gap-5">
                     <div class="flex flex-wrap items-center justify-between gap-5">
                         <div class="flex items-center gap-5">
                             <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-[10px] border border-[#3e3e3e] bg-[#262626] font-mono text-xl font-bold text-[#e5a030]">
@@ -91,12 +92,23 @@
                                        Href="/gallery">
                                 Gallery
                             </MudButton>
+                            @if (IsOwnPrivateProfile && _privateProfile is not null)
+                            {
+                                <button type="button"
+                                        disabled="@_isDeletingAccount"
+                                        @onclick="DeleteAccountWithConfirmAsync"
+                                        style="background-color: #c95a52; border-color: #c95a52; color: #ffffff;"
+                                        class="px-btn inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[4px] border px-3 text-xs font-semibold hover:opacity-90 disabled:opacity-50">
+                                    <MudIcon Icon="@Icons.Material.Outlined.DeleteForever" Size="Size.Small" />
+                                    <span>@(_isDeletingAccount ? "Deleting..." : "Delete account")</span>
+                                </button>
+                            }
                         </div>
                     </div>
 
                     @if (IsOwnPrivateProfile && _privateProfile is not null)
                     {
-                        <div class="px-well grid grid-cols-1 gap-4 p-5 sm:grid-cols-3 sm:p-6">
+                        <div style="padding: 20px;" class="px-well grid grid-cols-1 gap-4 sm:grid-cols-3">
                             <div>
                                 <div class="text-[11px] uppercase tracking-wide text-[#8a857d]">Email (private)</div>
                                 <div class="mt-0.5 truncate text-sm text-[#f2efe9]">
@@ -115,7 +127,7 @@
 
                         @if (_isEditingProfile)
                         {
-                            <div class="px-well flex flex-col gap-3 p-4">
+                            <div style="padding: 20px;" class="px-well flex flex-col gap-3">
                                 <div class="text-sm font-semibold text-[#f2efe9]">Edit profile</div>
                                 <MudTextField T="string"
                                               @bind-Value="_editDisplayName"
@@ -138,6 +150,81 @@
                                                Disabled="_isSavingProfile"
                                                OnClick="SaveProfileAsync">
                                         @(_isSavingProfile ? "Saving..." : "Save changes")
+                                    </MudButton>
+                                </div>
+                            </div>
+
+                            <div style="padding: 20px;" class="px-well flex flex-col gap-3 border border-[#3e3e3e]">
+                                <div class="text-sm font-semibold text-[#f2efe9]">Account settings</div>
+                                <p class="m-0 text-xs text-[#bdb8af]">
+                                    Change your username, email, or password. Enter your current password to confirm.
+                                </p>
+
+                                @if (!string.IsNullOrEmpty(_credentialsError))
+                                {
+                                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                                        @_credentialsError
+                                    </MudAlert>
+                                }
+
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <MudTextField T="string"
+                                                  @bind-Value="_editUsername"
+                                                  Label="Username"
+                                                  Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense"
+                                                  MaxLength="40"
+                                                  HelperText="3–40 characters: letters, numbers, _, -, ." />
+                                    <MudTextField T="string"
+                                                  @bind-Value="_editEmail"
+                                                  Label="Email"
+                                                  InputType="InputType.Email"
+                                                  Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense"
+                                                  MaxLength="254" />
+                                </div>
+
+                                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <MudTextField T="string"
+                                                  @bind-Value="_editNewPassword"
+                                                  Label="New password (optional)"
+                                                  InputType="@(_showNewPassword ? InputType.Text : InputType.Password)"
+                                                  Adornment="Adornment.End"
+                                                  AdornmentIcon="@(_showNewPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                                                  AdornmentAriaLabel="Show or hide new password"
+                                                  OnAdornmentClick="() => _showNewPassword = !_showNewPassword"
+                                                  Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense"
+                                                  HelperText="8+ characters with a letter and a number" />
+                                    <MudTextField T="string"
+                                                  @bind-Value="_editConfirmNewPassword"
+                                                  Label="Confirm new password"
+                                                  InputType="@(_showConfirmNewPassword ? InputType.Text : InputType.Password)"
+                                                  Adornment="Adornment.End"
+                                                  AdornmentIcon="@(_showConfirmNewPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                                                  AdornmentAriaLabel="Show or hide confirm new password"
+                                                  OnAdornmentClick="() => _showConfirmNewPassword = !_showConfirmNewPassword"
+                                                  Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense" />
+                                </div>
+
+                                <MudTextField T="string"
+                                              @bind-Value="_editCurrentPassword"
+                                              Label="Current password (required)"
+                                              InputType="@(_showCurrentPassword ? InputType.Text : InputType.Password)"
+                                              Adornment="Adornment.End"
+                                              AdornmentIcon="@(_showCurrentPassword ? Icons.Material.Outlined.VisibilityOff : Icons.Material.Outlined.Visibility)"
+                                              AdornmentAriaLabel="Show or hide current password"
+                                              OnAdornmentClick="() => _showCurrentPassword = !_showCurrentPassword"
+                                              Variant="Variant.Outlined"
+                                              Margin="Margin.Dense" />
+
+                                <div class="flex justify-end gap-2">
+                                    <MudButton Variant="Variant.Filled"
+                                               Color="Color.Primary"
+                                               Disabled="@(_isSavingCredentials || string.IsNullOrEmpty(_editCurrentPassword))"
+                                               OnClick="SaveAccountCredentialsAsync">
+                                        @(_isSavingCredentials ? "Updating..." : "Save account settings")
                                     </MudButton>
                                 </div>
                             </div>
@@ -205,7 +292,7 @@
                                         }
                                     </div>
 
-                                    <div class="flex flex-1 flex-col justify-between gap-3 p-4">
+                                    <div style="padding: 18px;" class="flex flex-1 flex-col justify-between gap-3">
                                         <div class="min-w-0">
                                             <div class="flex items-start justify-between gap-2">
                                                 <div class="truncate text-base font-semibold text-[#f2efe9]" title="@project.Title">
@@ -256,11 +343,24 @@
     private IReadOnlyList<StudioProject> _publicProjects = [];
     private readonly Dictionary<Guid, string?> _pixelPreviewCache = [];
     private readonly Dictionary<Guid, AsciiResult?> _asciiPreviewCache = [];
+    private sealed record AuthUpdateApiResult(bool Ok, int Status, string? Error);
+
     private bool _isLoading = true;
     private bool _isEditingProfile;
     private bool _isSavingProfile;
+    private bool _isSavingCredentials;
+    private bool _isDeletingAccount;
     private string _editDisplayName = string.Empty;
     private string _editBio = string.Empty;
+    private string _editUsername = string.Empty;
+    private string _editEmail = string.Empty;
+    private string _editNewPassword = string.Empty;
+    private string _editConfirmNewPassword = string.Empty;
+    private string _editCurrentPassword = string.Empty;
+    private string? _credentialsError;
+    private bool _showNewPassword;
+    private bool _showConfirmNewPassword;
+    private bool _showCurrentPassword;
     private Guid? _forkingProjectId;
 
     private bool IsOwnPrivateProfile => string.IsNullOrWhiteSpace(Username);
@@ -309,6 +409,8 @@
                         _publicProjects = await ProjectService.GetPublicProjectsByOwnerAsync(_privateProfile.Id);
                         _editDisplayName = _privateProfile.DisplayName;
                         _editBio = _privateProfile.Bio;
+                        _editUsername = _privateProfile.Username;
+                        _editEmail = _privateProfile.Email;
                     }
                 }
             }
@@ -350,6 +452,54 @@
         {
             _editDisplayName = _privateProfile.DisplayName;
             _editBio = _privateProfile.Bio;
+            _editUsername = _privateProfile.Username;
+            _editEmail = _privateProfile.Email;
+            _editNewPassword = string.Empty;
+            _editConfirmNewPassword = string.Empty;
+            _editCurrentPassword = string.Empty;
+            _credentialsError = null;
+        }
+    }
+
+    private async Task SaveAccountCredentialsAsync()
+    {
+        if (_currentUser is null || _isSavingCredentials) return;
+
+        if (!string.IsNullOrEmpty(_editNewPassword) && _editNewPassword != _editConfirmNewPassword)
+        {
+            _credentialsError = "New passwords do not match.";
+            return;
+        }
+
+        _isSavingCredentials = true;
+        _credentialsError = null;
+
+        try
+        {
+            var res = await JS.InvokeAsync<AuthUpdateApiResult>("pixciiAuth.postJson", "/auth/update-credentials", new
+            {
+                currentPassword = _editCurrentPassword,
+                username = _editUsername.Trim(),
+                email = _editEmail.Trim(),
+                newPassword = string.IsNullOrEmpty(_editNewPassword) ? null : _editNewPassword
+            });
+
+            if (!res.Ok)
+            {
+                _credentialsError = res.Error ?? "Failed to update account settings.";
+                return;
+            }
+
+            Snackbar.Add("Account settings updated.", Severity.Success);
+            Navigation.NavigateTo("/profile", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            _credentialsError = ex.Message;
+        }
+        finally
+        {
+            _isSavingCredentials = false;
         }
     }
 
@@ -390,6 +540,46 @@
             FullWidth = true
         };
         await DialogService.ShowAsync<AuthDialog>("Account", options);
+    }
+
+    private async Task DeleteAccountWithConfirmAsync()
+    {
+        if (_currentUser is null || _isDeletingAccount) return;
+
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.Title, "Delete your account?" },
+            { x => x.Message, "This permanently deletes your account and all saved projects. This cannot be undone." },
+            { x => x.ConfirmText, "Delete account" },
+            { x => x.IsDestructive, true }
+        };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Delete your account?", parameters);
+        var result = await dialog.Result;
+        if (result is not { Canceled: false, Data: true })
+        {
+            return;
+        }
+
+        _isDeletingAccount = true;
+        try
+        {
+            var res = await JS.InvokeAsync<AuthUpdateApiResult>("pixciiAuth.postJson", "/auth/delete-account", new { });
+            if (!res.Ok)
+            {
+                Snackbar.Add(res.Error ?? "Failed to delete account.", Severity.Error);
+                return;
+            }
+
+            Navigation.NavigateTo("/studio", forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to delete account: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isDeletingAccount = false;
+        }
     }
 
     private void OpenInStudio(Guid projectId) => Navigation.NavigateTo($"/studio/{projectId}");
