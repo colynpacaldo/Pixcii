@@ -26,11 +26,11 @@
     <None Include="Styles\**" />
   </ItemGroup>
 
-  <Target Name="EnsureNpmPackages" BeforeTargets="BuildTailwindCss" Condition="!Exists('node_modules')">
+  <Target Name="EnsureNpmPackages" BeforeTargets="BuildTailwindCss" Condition="'$(SkipTailwindCss)' != 'true' and !Exists('node_modules')">
     <Exec Command="npm install" />
   </Target>
 
-  <Target Name="BuildTailwindCss" BeforeTargets="BeforeBuild;AssignTargetPaths">
+  <Target Name="BuildTailwindCss" BeforeTargets="BeforeBuild;AssignTargetPaths" Condition="'$(SkipTailwindCss)' != 'true'">
     <Exec Command="npm run css:build" />
   </Target>
 

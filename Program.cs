@@ -16,6 +16,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Add Blazor Interactive Server services.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddSignalR(options =>
+{
+    options.MaximumReceiveMessageSize = 10 * 1024 * 1024;
+});
 builder.Services.AddHttpClient();
 builder.Services.AddResponseCompression(options =>
 {

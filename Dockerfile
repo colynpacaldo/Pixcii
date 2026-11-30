@@ -1,21 +1,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-# Install Node.js & npm so Pixcii.csproj's Tailwind CSS build target runs cleanly
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl ca-certificates gnupg \
-    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY package.json package-lock.json ./
-RUN npm ci
-
 COPY Pixcii.csproj ./
 RUN dotnet restore -p:Configuration=Release
 
 COPY . .
-RUN dotnet publish -c Release -o /app/publish \
+RUN dotnet publish -c Release -o /app/publish -p:SkipTailwindCss=true \
     && test -f /app/publish/wwwroot/_framework/blazor.web.js
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
