@@ -97,6 +97,29 @@
   border-radius: 2px;
 }
 
+.px-choice-btn {
+  border: 1px solid #3e3e3e;
+  background-color: #212121;
+  color: #bdb8af;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.px-choice-btn:hover {
+  border-color: #e5a030;
+  background-color: #2b2b2b;
+  color: #f2efe9;
+}
+
+.px-choice-btn-active {
+  border: 2px solid #e5a030;
+  background-color: rgba(229, 160, 48, 0.16);
+  color: #f2efe9;
+}
+
+.px-choice-btn-active:hover {
+  background-color: rgba(229, 160, 48, 0.22);
+}
+
 .pixcii-no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;

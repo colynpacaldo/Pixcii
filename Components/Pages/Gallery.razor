@@ -137,19 +137,19 @@
                     <article @key="project.Id"
                              class="px-panel flex min-w-0 flex-col overflow-hidden transition-colors duration-150 hover:border-[#3e3e3e]">
 
-                        @* Uniform 4:3 Preview Well *@
-                        <div class="pixcii-checkerboard relative flex aspect-[4/3] w-full min-w-0 items-center justify-center overflow-hidden border-b border-[#2d2d2d] p-3">
+                        @* Uniform Square Preview Well (cover-fitted) *@
+                        <div class="pixcii-checkerboard relative flex aspect-square w-full min-w-0 items-center justify-center overflow-hidden border-b border-[#2d2d2d]">
                             @if (project.Mode == ProjectMode.PixelArt && GetCachedPixelPreview(project) is { Length: > 0 } pixelBase64)
                             {
                                 <img src="@($"data:image/png;base64,{pixelBase64}")"
                                      alt="@project.Title"
-                                     class="pixelated max-h-full max-w-full object-contain"
+                                     class="pixelated h-full w-full object-cover"
                                      style="image-rendering: pixelated;" />
                             }
                             else if (project.Mode == ProjectMode.Ascii && GetCachedAsciiPreview(project) is { } ascii)
                             {
                                 var scale = GetAsciiPreviewScale(ascii.Columns, ascii.Rows);
-                                <div class="@(ascii.LightBackground ? "bg-[#F5F2EB]" : "bg-[#141414]") flex h-full w-full items-center justify-center overflow-hidden rounded-[6px] border border-[#2d2d2d]">
+                                <div class="@(ascii.LightBackground ? "bg-[#F5F2EB]" : "bg-[#141414]") flex h-full w-full items-center justify-center overflow-hidden">
                                     <pre class="m-0 font-mono leading-[1.1] whitespace-pre select-none"
                                          style="@($"font-size: 10px; transform: scale({scale.ToString("0.###", CultureInfo.InvariantCulture)}); transform-origin: center center;")">@((MarkupString)ascii.ColoredHtml)</pre>
                                 </div>
@@ -536,7 +536,7 @@
     {
         var naturalWidth = Math.Max(1, columns) * 6.0;
         var naturalHeight = Math.Max(1, rows) * 11.0;
-        return Math.Clamp(Math.Min(230.0 / naturalWidth, 160.0 / naturalHeight), 0.12, 1.15);
+        return Math.Clamp(Math.Max(260.0 / naturalWidth, 260.0 / naturalHeight), 0.25, 2.0);
     }
 
     private static string BuildFallbackAsciiBanner(StudioProject project)

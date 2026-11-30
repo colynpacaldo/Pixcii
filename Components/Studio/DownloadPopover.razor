@@ -56,7 +56,7 @@
                                 var selected = _format == format.Key;
                                 <button type="button"
                                         aria-pressed="@selected"
-                                        class="@(selected ? "border-[#e5a030] bg-[#e5a030]/10 text-[#f2efe9]" : "border-[#3e3e3e] bg-[#212121] text-[#bdb8af] hover:border-[#606060] hover:text-[#f2efe9]") flex min-h-11 items-center justify-between gap-2 rounded-[6px] border px-3 text-left text-sm"
+                                        class="@(selected ? "px-choice-btn-active" : "px-choice-btn") flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-[6px] px-3 text-left text-sm font-medium"
                                         @onclick="() => SetFormat(format.Key)">
                                     <span>@format.Label</span>
                                     @if (format.Key == "png")
@@ -76,9 +76,10 @@
                                 @foreach (var size in _sizes)
                                 {
                                     var dimensions = GetDimensions(size.Key);
+                                    var sizeSelected = _size == size.Key;
                                     <button type="button"
-                                            aria-pressed="@(_size == size.Key)"
-                                            class="@(_size == size.Key ? "border-[#e5a030] bg-[#e5a030]/10" : "border-[#3e3e3e] bg-[#212121] hover:border-[#606060]") flex min-h-11 items-center justify-between gap-3 rounded-[6px] border px-3 py-2 text-left"
+                                            aria-pressed="@sizeSelected"
+                                            class="@(sizeSelected ? "px-choice-btn-active" : "px-choice-btn") flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-[6px] px-3 py-2 text-left"
                                             @onclick="() => SetSize(size.Key)">
                                         <span class="text-sm font-medium text-[#f2efe9]">@size.Label</span>
                                         <span class="text-right font-mono text-xs text-[#bdb8af]">
@@ -98,7 +99,8 @@
                     }
 
                     <button type="button"
-                            class="px-btn flex min-h-11 items-center justify-center gap-2 rounded-[4px] bg-[#e5a030] px-4 text-sm font-semibold text-[#14110b] hover:bg-[#f0b24a] disabled:opacity-50"
+                            style="background-color: #e5a030; color: #14110b;"
+                            class="px-btn flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[4px] px-4 text-sm font-semibold transition-colors duration-150 hover:opacity-90 disabled:opacity-50"
                             disabled="@_isDownloading"
                             @onclick="DownloadAsync">
                         <MudIcon Icon="@Icons.Material.Outlined.Download" Size="Size.Small" />
@@ -113,9 +115,9 @@
                         {
                             <canvas @ref="_asciiPreviewCanvas" class="max-h-48 max-w-full object-contain"></canvas>
                         }
-                        else if (StudioState.CurrentPixel is { } pixel)
+                        else if (!string.IsNullOrEmpty(_pixelPreviewBase64))
                         {
-                            <img src="@($"data:image/png;base64,{pixel.Base64Png}")"
+                            <img src="@($"data:image/png;base64,{_pixelPreviewBase64}")"
                                  alt="Pixel art preview"
                                  class="pixelated max-h-48 max-w-full object-contain"
                                  style="image-rendering: pixelated;" />
@@ -156,6 +158,7 @@
     private bool _previewNeedsRender;
     private string _format = "png";
     private string _size = "medium";
+    private string? _pixelPreviewBase64;
 
     private bool HasCanvas =>
         StudioState.CurrentProjectMode == ProjectMode.Ascii
@@ -186,6 +189,10 @@
 
         _open = !_open;
         _previewNeedsRender = _open;
+        if (_open)
+        {
+            RefreshPixelPreview();
+        }
     }
 
     private void Open()
@@ -197,7 +204,22 @@
 
         _open = true;
         _previewNeedsRender = true;
+        RefreshPixelPreview();
         _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void RefreshPixelPreview()
+    {
+        if (StudioState.CurrentProjectMode == ProjectMode.PixelArt && StudioState.CurrentPixel is { } pixel)
+        {
+            _pixelPreviewBase64 = !string.IsNullOrEmpty(pixel.Base64Png)
+                ? pixel.Base64Png
+                : MediaConversionService.RenderHexGridToBase64Png(pixel.HexGrid);
+        }
+        else
+        {
+            _pixelPreviewBase64 = null;
+        }
     }
 
     private void Close() => _open = false;
