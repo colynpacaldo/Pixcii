@@ -514,7 +514,25 @@ public sealed class MediaConversionService
     /// <summary>
     /// Generates a synthetic retro sample PNG in memory so users can test the studio immediately.
     /// </summary>
-    public static byte[] CreateSampleArtworkPng(int size = 128)
+    public static string SampleArtworkName(int sampleIndex) => sampleIndex switch
+    {
+        1 => "mountain-sunset",
+        2 => "flower",
+        3 => "cat",
+        4 => "ocean",
+        5 => "apple",
+        _ => "synthwave"
+    };
+
+    public static byte[] CreateBlankArtworkPng(int size = 128)
+    {
+        using var img = new Image<Rgba32>(size, size, new Rgba32(0, 0, 0, 0));
+        using var ms = new MemoryStream();
+        img.SaveAsPng(ms);
+        return ms.ToArray();
+    }
+
+    public static byte[] CreateSampleArtworkPng(int size = 128, int variant = 0)
     {
         using var img = new Image<Rgba32>(size, size);
         var cx = size / 2.0;
@@ -528,6 +546,12 @@ public sealed class MediaConversionService
                 var row = accessor.GetRowSpan(y);
                 for (var x = 0; x < size; x++)
                 {
+                    if (variant is > 0 and <= 5)
+                    {
+                        row[x] = GetSampleArtworkColor(x, y, size, variant);
+                        continue;
+                    }
+
                     var dx = x - cx;
                     var dy = y - cy;
                     var dist = Math.Sqrt((dx * dx) + (dy * dy));
@@ -566,6 +590,84 @@ public sealed class MediaConversionService
         using var ms = new MemoryStream();
         img.SaveAsPng(ms);
         return ms.ToArray();
+    }
+
+    private static Rgba32 GetSampleArtworkColor(int x, int y, int size, int variant)
+    {
+        var u = x / (double)size;
+        var v = y / (double)size;
+        var cx = size * 0.5;
+        var cy = size * 0.5;
+        var dx = x - cx;
+        var dy = y - cy;
+
+        return variant switch
+        {
+            1 => v > 0.62 + 0.12 * Math.Sin(u * 12)
+                ? new Rgba32(21, 54, 72)
+                : Math.Pow(dx / (size * 0.12), 2) + Math.Pow((y - size * 0.28) / (size * 0.12), 2) < 1
+                    ? new Rgba32(255, 190, 92)
+                    : new Rgba32((byte)(30 + v * 50), (byte)(48 + v * 36), (byte)(85 + v * 48)),
+            2 => IsFlowerPetal(x, y, size)
+                ? new Rgba32(235, 93, 120)
+                : Math.Pow(dx / (size * 0.14), 2) + Math.Pow((dy + size * 0.18) / (size * 0.14), 2) < 1
+                    ? new Rgba32(255, 202, 83)
+                    : Math.Abs(x - cx) < size * 0.035 && y > size * 0.53
+                        ? new Rgba32(77, 151, 94)
+                        : new Rgba32(27, 38, 43),
+            3 => IsCatEar(x, y, size) || Math.Pow(dx / (size * 0.34), 2) + Math.Pow((dy + size * 0.02) / (size * 0.34), 2) < 1
+                ? new Rgba32(217, 128, 79)
+                : IsCatEye(x, y, size)
+                    ? new Rgba32(255, 214, 110)
+                    : new Rgba32(34, 43, 65),
+            4 => v < 0.55
+                ? Math.Pow((x - size * 0.72) / (size * 0.11), 2) + Math.Pow((y - size * 0.26) / (size * 0.11), 2) < 1
+                    ? new Rgba32(255, 205, 115)
+                    : new Rgba32(55, 121, 164)
+                : (int)(y / Math.Max(1, size * 0.08)) % 2 == (int)(x / Math.Max(1, size * 0.16)) % 2
+                    ? new Rgba32(33, 99, 133)
+                    : new Rgba32(24, 67, 103),
+            5 => Math.Pow(dx / (size * 0.31), 2) + Math.Pow((dy + size * 0.02) / (size * 0.34), 2) < 1
+                ? new Rgba32(202, 54, 61)
+                : Math.Abs(x - cx) < size * 0.035 && y < size * 0.22
+                    ? new Rgba32(113, 79, 45)
+                    : (x > cx && x < size * 0.72 && y < size * 0.26)
+                        ? new Rgba32(92, 174, 85)
+                        : new Rgba32(31, 57, 48),
+            _ => new Rgba32(34, 211, 238)
+        };
+    }
+
+    private static bool IsFlowerPetal(int x, int y, int size)
+    {
+        var cx = size * 0.5;
+        var cy = size * 0.38;
+        for (var petal = 0; petal < 6; petal++)
+        {
+            var angle = petal * Math.PI / 3;
+            var px = cx + Math.Cos(angle) * size * 0.15;
+            var py = cy + Math.Sin(angle) * size * 0.15;
+            if (Math.Pow((x - px) / (size * 0.11), 2) + Math.Pow((y - py) / (size * 0.11), 2) < 1)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsCatEar(int x, int y, int size)
+    {
+        var u = x / (double)size;
+        var v = y / (double)size;
+        return v < 0.38 && (u is > 0.19 and < 0.39 || u is > 0.61 and < 0.81);
+    }
+
+    private static bool IsCatEye(int x, int y, int size)
+    {
+        var yEye = size * 0.48;
+        return Math.Pow((x - size * 0.39) / (size * 0.035), 2) + Math.Pow((y - yEye) / (size * 0.055), 2) < 1
+            || Math.Pow((x - size * 0.61) / (size * 0.035), 2) + Math.Pow((y - yEye) / (size * 0.055), 2) < 1;
     }
 
     // -------------------------------------------------------------------------

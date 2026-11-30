@@ -1,0 +1,48 @@
+<MudDialog>
+    <TitleContent>
+        <div class="flex items-center gap-2">
+            <MudIcon Icon="@Icons.Material.Outlined.HelpOutline" Color="Color.Primary" />
+            <span class="text-sm font-semibold text-[#f2efe9]">Pixcii help &amp; shortcuts</span>
+        </div>
+    </TitleContent>
+
+    <DialogContent>
+        <div class="flex max-h-[70vh] flex-col gap-5 overflow-y-auto text-sm text-[#bdb8af]">
+            <section>
+                <h2 class="mb-2 mt-0 text-sm font-semibold text-[#f2efe9]">Make art in three steps</h2>
+                <ol class="m-0 list-inside list-decimal space-y-1.5">
+                    <li>Choose a picture by uploading, pasting, dropping, or picking a sample.</li>
+                    <li>Choose Pixel art or Text art. Open More options to fine-tune the result.</li>
+                    <li>Download as PNG, JPG, WebP, or text.</li>
+                </ol>
+            </section>
+
+            <section>
+                <h2 class="mb-2 mt-0 text-sm font-semibold text-[#f2efe9]">Touch up shortcuts</h2>
+                <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+                    <dt class="font-mono text-[#f2efe9]">Ctrl/⌘ + Z</dt><dd class="m-0">Undo</dd>
+                    <dt class="font-mono text-[#f2efe9]">Ctrl/⌘ + Y</dt><dd class="m-0">Redo</dd>
+                    <dt class="font-mono text-[#f2efe9]">B</dt><dd class="m-0">Brush</dd>
+                    <dt class="font-mono text-[#f2efe9]">E</dt><dd class="m-0">Eraser</dd>
+                    <dt class="font-mono text-[#f2efe9]">G</dt><dd class="m-0">Fill</dd>
+                    <dt class="font-mono text-[#f2efe9]">I</dt><dd class="m-0">Color picker</dd>
+                </dl>
+            </section>
+
+            <p class="m-0 rounded-[6px] border border-[#2d2d2d] bg-[#212121] p-3">
+                Images must be PNG, JPG, or WebP and no larger than 5 MB. Clear canvas can be undone.
+            </p>
+        </div>
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Close">Got it</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    private void Close() => MudDialog.Close();
+}

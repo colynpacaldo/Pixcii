@@ -31,7 +31,7 @@
                            Color="Color.Primary"
                            Label="Publish to public Gallery" />
                 <div class="mt-1 text-xs text-[#bdb8af]">
-                    Private by default. Enable to let others view and remix this project in the Gallery.
+                    Private by default. Enable to let others view and edit a copy in the Gallery.
                 </div>
             </div>
         </div>
@@ -64,7 +64,7 @@
     [CascadingParameter]
     private IMudDialogInstance MudDialog { get; set; } = default!;
 
-    [Parameter] public string InitialTitle { get; set; } = "Untitled Sprite";
+    [Parameter] public string InitialTitle { get; set; } = "Untitled project";
     [Parameter] public string InitialAuthorName { get; set; } = string.Empty;
     [Parameter] public bool InitialIsPublic { get; set; }
     [Parameter] public bool AllowSaveAsCopy { get; set; }

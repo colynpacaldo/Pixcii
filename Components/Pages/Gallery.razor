@@ -16,7 +16,7 @@
         <div class="min-w-0">
             <h1 class="m-0 text-base font-semibold text-[#f2efe9]">Gallery</h1>
             <p class="mt-0.5 text-[13px] text-[#bdb8af]">
-                Browse public ASCII and pixel art, open in the workspace, or remix your own copy.
+                Browse finished pixel and text art, then open or edit a copy.
             </p>
         </div>
 
@@ -35,7 +35,7 @@
                            Size="Size.Small"
                            StartIcon="@Icons.Material.Outlined.Login"
                            OnClick="OpenAuthDialogAsync">
-                    Sign in to remix
+                    Sign in to edit a copy
                 </MudButton>
             }
 
@@ -56,7 +56,7 @@
                        Size="Size.Small"
                        StartIcon="@Icons.Material.Outlined.AutoFixHigh"
                        Href="/studio">
-                Open Convert
+                Make art
             </MudButton>
         </div>
     </div>
@@ -73,7 +73,7 @@
                      Color="@(_selectedFilter == "All" ? Color.Primary : Color.Default)"
                      Variant="@(_selectedFilter == "All" ? Variant.Filled : Variant.Outlined)" />
             <MudChip Value="@("Ascii")"
-                     Text="ASCII"
+                     Text="Text art"
                      Color="@(_selectedFilter == "Ascii" ? Color.Primary : Color.Default)"
                      Variant="@(_selectedFilter == "Ascii" ? Variant.Filled : Variant.Outlined)" />
             <MudChip Value="@("PixelArt")"
@@ -89,9 +89,27 @@
             }
         </MudChipSet>
 
-        <span class="font-mono text-xs text-[#bdb8af]">
-            @_projects.Count @(_projects.Count == 1 ? "project" : "projects")
-        </span>
+        <div class="flex flex-wrap items-center gap-2">
+            <input type="search"
+                   aria-label="Search gallery"
+                   placeholder="Search art or artist"
+                   @bind="_searchText"
+                   @bind:event="oninput"
+                   class="px-control h-10 w-48 rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-3 text-sm text-[#f2efe9] placeholder-[#8a857d] focus:outline-none" />
+            <MudSelect T="bool"
+                       Value="_mostRemixed"
+                       ValueChanged="OnSortChanged"
+                       Dense="true"
+                       Variant="Variant.Outlined"
+                       Class="w-44"
+                       aria-label="Sort gallery">
+                <MudSelectItem Value="false">Newest</MudSelectItem>
+                <MudSelectItem Value="true">Most remixed</MudSelectItem>
+            </MudSelect>
+            <span class="font-mono text-xs text-[#bdb8af]">
+                @VisibleProjects.Count @((VisibleProjects.Count == 1) ? "image" : "images")
+            </span>
+        </div>
     </div>
 
     @* ===================================================================== *@
@@ -100,30 +118,47 @@
     <div class="pixcii-workspace min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
         @if (_isLoading)
         {
-            <div class="flex h-64 items-center justify-center">
-                <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Medium" />
+            <div class="grid w-full min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                @for (var index = 0; index < 8; index++)
+                {
+                    <article @key="index" class="px-panel animate-pulse overflow-hidden">
+                        <div class="aspect-[4/3] bg-[#262626]"></div>
+                        <div class="flex flex-col gap-3 p-4">
+                            <div class="h-5 w-3/4 rounded bg-[#262626]"></div>
+                            <div class="h-4 w-1/2 rounded bg-[#212121]"></div>
+                            <div class="h-10 w-full rounded bg-[#212121]"></div>
+                        </div>
+                    </article>
+                }
             </div>
         }
         else if (_projects.Count == 0)
         {
             <div class="px-panel mx-auto mt-12 flex max-w-md flex-col items-center gap-3 p-6 text-center">
                 <div class="text-sm font-semibold text-[#f2efe9]">
-                    @(_selectedFilter == "Mine" ? "No saved projects yet" : "No public projects yet")
+                    @(_selectedFilter == "Mine" ? "No saved projects yet" : "No public art yet")
                 </div>
                 <p class="text-[13px] text-[#bdb8af]">
                     @(_selectedFilter == "Mine"
-                        ? "Save a project in Convert or Editor to see your private and public work here."
-                        : "Save a project and opt in to Publish to public Gallery to share it here.")
+                        ? "Save a project to see your work here."
+                        : "Be the first to share a public project in the gallery.")
                 </p>
                 <MudButton Variant="Variant.Outlined" Color="Color.Default" Href="/studio">
-                    Open Convert
+                    Make art
                 </MudButton>
+            </div>
+        }
+        else if (VisibleProjects.Count == 0)
+        {
+            <div class="px-panel mx-auto mt-12 flex max-w-md flex-col items-center gap-3 p-6 text-center">
+                <div class="text-sm font-semibold text-[#f2efe9]">No matches found</div>
+                <p class="m-0 text-[13px] text-[#bdb8af]">Try a different title or artist name.</p>
             </div>
         }
         else
         {
             <div class="grid w-full min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                @foreach (var project in _projects)
+                @foreach (var project in VisibleProjects)
                 {
                     <article @key="project.Id"
                              class="px-panel flex min-w-0 flex-col overflow-hidden transition-colors duration-150 hover:border-[#3e3e3e]">
@@ -157,7 +192,7 @@
                         <div class="flex flex-1 flex-col justify-between gap-3.5 p-4">
                             <div class="min-w-0">
                                 <div class="flex items-start justify-between gap-2">
-                                    <div class="truncate text-sm font-medium text-[#f2efe9]" title="@project.Title">
+                                    <div class="truncate text-base font-semibold text-[#f2efe9]" title="@project.Title">
                                         @project.Title
                                     </div>
                                     <div class="flex shrink-0 items-center gap-1">
@@ -168,20 +203,23 @@
                                             </span>
                                         }
                                         <span class="px-tag border border-[#3e3e3e] bg-[#262626] px-1.5 py-0.5 text-xs text-[#bdb8af]">
-                                            @(project.Mode == ProjectMode.Ascii ? "ASCII" : "Pixel")
+                                            @(project.Mode == ProjectMode.Ascii ? "Text art" : "Pixel art")
                                         </span>
                                     </div>
                                 </div>
 
                                 <div class="mt-1.5 flex items-center justify-between gap-2 text-xs text-[#bdb8af]">
-                                    <span class="truncate" title="@GetAttributionLabel(project)">
-                                        @GetAttributionLabel(project)
-                                    </span>
+                                    <span class="truncate">by @project.AuthorName</span>
                                     <span class="shrink-0 font-mono text-xs">@project.Width&times;@project.Height</span>
                                 </div>
+                                @if (project.RemixedFromId.HasValue)
+                                {
+                                    <div class="mt-1 truncate text-[11px] text-[#8a857d]" title="@GetAttributionLabel(project)">
+                                        @GetAttributionLabel(project)
+                                    </div>
+                                }
                             </div>
 
-                            @* Card Actions: Open + Remix (+ Owner Delete) *@
                             <div class="flex items-center gap-2">
                                 <MudTooltip Text="Open artwork in workspace">
                                     <button type="button"
@@ -192,13 +230,13 @@
                                     </button>
                                 </MudTooltip>
 
-                                <MudTooltip Text="Fork an editable copy to your account">
+                                <MudTooltip Text="Create your own editable copy">
                                     <button type="button"
                                             disabled="@(_forkingProjectId == project.Id)"
-                                            @onclick="() => RemixInStudioAsync(project.Id)"
+                                            @onclick="() => EditCopyInStudioAsync(project.Id)"
                                             class="px-btn flex flex-1 items-center justify-center gap-1.5 border border-[#3e3e3e] bg-[#262626] px-3 text-[13px] font-medium text-[#f2efe9] hover:border-[#e5a030] hover:bg-[#e5a030] hover:text-[#14110b] cursor-pointer">
                                         <MudIcon Icon="@Icons.Material.Outlined.ForkRight" Size="Size.Small" />
-                                        <span>@(_forkingProjectId == project.Id ? "Forking..." : "Remix")</span>
+                                        <span>@(_forkingProjectId == project.Id ? "Copying..." : "Edit a copy")</span>
                                     </button>
                                 </MudTooltip>
 
@@ -233,9 +271,19 @@
 
     private AuthenticatedUser? _currentUser;
     private string _selectedFilter = "All";
+    private string _searchText = string.Empty;
+    private bool _mostRemixed;
     private bool _isLoading = true;
     private Guid? _forkingProjectId;
     private Guid? _deletingProjectId;
+
+    private IReadOnlyList<StudioProject> VisibleProjects => _projects
+        .Where(project =>
+            string.IsNullOrWhiteSpace(_searchText)
+            || project.Title.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase)
+            || project.AuthorName.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase)
+            || GetAttributionLabel(project).Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase))
+        .ToArray();
 
     protected override async Task OnInitializedAsync()
     {
@@ -264,6 +312,12 @@
         await LoadGalleryAsync();
     }
 
+    private async Task OnSortChanged(bool mostRemixed)
+    {
+        _mostRemixed = mostRemixed;
+        await LoadGalleryAsync();
+    }
+
     private async Task LoadGalleryAsync()
     {
         _isLoading = true;
@@ -276,7 +330,8 @@
                 _projects = await ProjectService.GetMyProjectsAsync(
                     _currentUser.Id,
                     page: 1,
-                    pageSize: 48);
+                    pageSize: 48,
+                    mostRemixed: _mostRemixed);
             }
             else
             {
@@ -290,7 +345,8 @@
                 _projects = await ProjectService.GetPublicGalleryAsync(
                     page: 1,
                     pageSize: 48,
-                    mode: modeFilter);
+                    mode: modeFilter,
+                    mostRemixed: _mostRemixed);
             }
 
             _asciiPreviewCache.Clear();
@@ -311,11 +367,11 @@
     {
         if (project.RemixedFrom is { IsPublic: true } source)
         {
-            return $"{project.AuthorName} · Remix of {source.Title}";
+            return $"{project.AuthorName} · Based on {source.Title}";
         }
         if (project.RemixedFromId.HasValue)
         {
-            return $"{project.AuthorName} · Remix";
+            return $"{project.AuthorName} · Edited copy";
         }
         return project.AuthorName;
     }
@@ -333,11 +389,11 @@
         await DialogService.ShowAsync<AuthDialog>("Account", options);
     }
 
-    private async Task RemixInStudioAsync(Guid projectId)
+    private async Task EditCopyInStudioAsync(Guid projectId)
     {
         if (_currentUser is null)
         {
-            Snackbar.Add("Sign in to remix projects.", Severity.Info);
+            Snackbar.Add("Sign in to edit a copy.", Severity.Info);
             await OpenAuthDialogAsync();
             return;
         }
@@ -352,7 +408,7 @@
         }
         catch (Exception ex)
         {
-            Snackbar.Add($"Failed to remix project: {ex.Message}", Severity.Error);
+            Snackbar.Add($"Couldn't create a copy: {ex.Message}", Severity.Error);
             _forkingProjectId = null;
         }
     }
@@ -367,10 +423,10 @@
 
         var parameters = new DialogParameters<ConfirmDialog>
         {
-            { x => x.Title, $"Delete \"{project.Title}\"?" },
-            { x => x.Message, "Are you sure you want to permanently delete this project?" },
-            { x => x.Detail, "The project will be removed. Remixes will be preserved." },
-            { x => x.ConfirmText, "Delete project" },
+            { x => x.Title, "Delete saved project" },
+            { x => x.Message, $"This will permanently delete '{project.Title}'. This can't be undone." },
+            { x => x.Detail, "Any copies based on this project will be preserved." },
+            { x => x.ConfirmText, "Delete forever" },
             { x => x.IsDestructive, true }
         };
 

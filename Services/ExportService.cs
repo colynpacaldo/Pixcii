@@ -1,5 +1,7 @@
 using Pixcii.Data;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Jpeg;
+using SixLabors.ImageSharp.Formats.Webp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 
@@ -56,6 +58,39 @@ public sealed class ExportService
 
         await using var stream = new MemoryStream();
         await image.SaveAsPngAsync(stream, ct);
+        return stream.ToArray();
+    }
+
+    public async Task<byte[]> ExportPixelImageAsync(
+        string[,] hexGrid,
+        int pixelScale,
+        string format,
+        CancellationToken ct = default)
+    {
+        var background = string.Equals(format, "jpg", StringComparison.OrdinalIgnoreCase)
+            ? "#141414"
+            : null;
+        var pngBytes = await ExportPixelPngAsync(hexGrid, pixelScale, background, ct);
+        if (string.Equals(format, "png", StringComparison.OrdinalIgnoreCase))
+        {
+            return pngBytes;
+        }
+
+        using var image = Image.Load<Rgba32>(pngBytes);
+        await using var stream = new MemoryStream();
+        if (string.Equals(format, "jpg", StringComparison.OrdinalIgnoreCase))
+        {
+            await image.SaveAsJpegAsync(stream, new JpegEncoder { Quality = 90 }, ct);
+        }
+        else if (string.Equals(format, "webp", StringComparison.OrdinalIgnoreCase))
+        {
+            await image.SaveAsWebpAsync(stream, new WebpEncoder { Quality = 90 }, ct);
+        }
+        else
+        {
+            throw new ArgumentOutOfRangeException(nameof(format), format, "Choose PNG, JPG, or WebP.");
+        }
+
         return stream.ToArray();
     }
 }

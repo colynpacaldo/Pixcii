@@ -616,6 +616,27 @@ window.pixciiCanvas = (() => {
             });
         },
 
+        exportAsciiImage: function (canvasEl, fileName, mimeType, quality) {
+            if (!canvasEl) return Promise.resolve(false);
+            return new Promise((resolve) => {
+                canvasEl.toBlob((blob) => {
+                    if (!blob) {
+                        resolve(false);
+                        return;
+                    }
+                    const url = URL.createObjectURL(blob);
+                    const anchor = document.createElement("a");
+                    anchor.href = url;
+                    anchor.download = fileName || "pixcii-art.png";
+                    document.body.appendChild(anchor);
+                    anchor.click();
+                    document.body.removeChild(anchor);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    resolve(true);
+                }, mimeType || "image/png", quality);
+            });
+        },
+
         exportAsciiPngDirect: function (opts, fileName) {
             const tempCanvas = document.createElement("canvas");
             this.renderAsciiExportPreview(tempCanvas, opts);

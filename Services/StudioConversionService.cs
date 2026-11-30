@@ -247,13 +247,16 @@ public sealed partial class StudioConversionService(
         NotifyChanged();
     }
 
-    public async Task LoadSampleImageAsync()
+    public async Task LoadSampleImageAsync(int sampleIndex = 0)
     {
-        SourceBytes = MediaConversionService.CreateSampleArtworkPng(128);
+        SourceBytes = MediaConversionService.CreateSampleArtworkPng(128, sampleIndex);
         SourcePreviewDataUrl = BuildPreviewDataUrl(SourceBytes);
-        SourceFileName = "sample-synthwave.png";
+        SourceFileName = MediaConversionService.SampleArtworkName(sampleIndex) + ".png";
         await RunConversionAsync(CancellationToken.None);
     }
+
+    public Task StartBlankCanvasAsync()
+        => LoadUploadedImageAsync(MediaConversionService.CreateBlankArtworkPng(128), "blank-canvas.png");
 
     public async Task LoadUploadedImageAsync(byte[] bytes, string fileName)
     {
@@ -355,10 +358,6 @@ public sealed partial class StudioConversionService(
         if (SourceBytes is { Length: > 0 })
         {
             await RunConversionAsync(CancellationToken.None);
-        }
-        else
-        {
-            await LoadSampleImageAsync();
         }
     }
 

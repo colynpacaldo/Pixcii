@@ -8,345 +8,242 @@
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
-<aside @ref="_dropZoneRef" class="@(MobileExpanded ? "flex" : "hidden lg:flex") px-panel w-full shrink-0 flex-col overflow-hidden lg:h-full lg:w-[308px]">
-    @* 3-Tab Header: Source / Style / Output *@
-    <div class="grid shrink-0 grid-cols-3 border-b border-[#2d2d2d] bg-[#181818] p-1.5 gap-1">
-        @foreach (var tab in _tabs)
-        {
-            var active = _activeTab == tab.Key;
+<aside @ref="_dropZoneRef" class="px-panel flex w-full shrink-0 flex-col overflow-y-auto p-4 lg:h-full lg:w-[320px]">
+    <section class="border-b border-[#2d2d2d] pb-4">
+        <h2 class="mb-3 mt-0 flex items-center gap-2 text-sm font-semibold text-[#f2efe9]">
+            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#e5a030] text-xs font-bold text-[#14110b]">1</span>
+            Choose a picture
+        </h2>
+
+        <MudFileUpload T="IBrowserFile"
+                       Accept=".png,.jpg,.jpeg,.webp"
+                       MaximumFileCount="1"
+                       FilesChanged="OnFileUploadedAsync">
+            <CustomContent Context="fileUpload">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Default"
+                           FullWidth="true"
+                           StartIcon="@Icons.Material.Outlined.UploadFile"
+                           OnClick="@fileUpload.OpenFilePickerAsync"
+                           Class="min-h-11">
+                    @(Conversion.SourceBytes is null ? "Choose an image" : "Replace image")
+                </MudButton>
+            </CustomContent>
+        </MudFileUpload>
+
+        <div class="mt-2 flex items-center gap-2">
+            <input type="url"
+                   @bind="_imageUrl"
+                   @bind:event="oninput"
+                   @onkeydown="OnUrlKeyDownAsync"
+                   placeholder="Paste an image URL"
+                   aria-label="Image URL"
+                   class="px-control h-11 min-w-0 flex-1 rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-3 text-sm text-[#f2efe9] placeholder-[#8a857d] focus:outline-none" />
             <button type="button"
-                    @onclick="() => _activeTab = tab.Key"
-                    class="@(active ? "border-[#e5a030]/60 bg-[#262626] text-[#f2efe9]" : "border-transparent bg-transparent text-[#bdb8af] hover:bg-[#212121] hover:text-[#f2efe9]") px-control h-8 rounded-[4px] border text-[13px] font-medium transition-colors duration-150 cursor-pointer">
-                @tab.Label
+                    disabled="@(Conversion.IsFetchingUrl || string.IsNullOrWhiteSpace(_imageUrl))"
+                    @onclick="LoadFromUrlAsync"
+                    class="px-btn min-h-11 shrink-0 rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-3 text-sm text-[#f2efe9] hover:bg-[#2e2e2e] disabled:opacity-50">
+                @(Conversion.IsFetchingUrl ? "Loading" : "Load")
             </button>
-        }
-    </div>
+        </div>
 
-    <div class="flex flex-1 flex-col gap-3.5 overflow-y-auto p-3.5">
-        @if (_activeTab == InspectorTab.Source)
+        <p class="mb-0 mt-2 text-xs text-[#bdb8af]">PNG, JPG, or WebP · up to 5 MB. You can also paste or drop a picture.</p>
+        @if (Conversion.SourceBytes is not null)
         {
-            @* Source Image (Upload, Drop, Paste, URL) *@
-            <div class="px-well flex flex-col gap-3 p-3.5 transition-colors duration-150">
-                <div class="flex items-center justify-between">
-                    <span class="text-sm font-semibold text-[#f2efe9]">Source image</span>
-                    <span class="font-mono text-xs text-[#bdb8af]">Max 5 MB</span>
-                </div>
-
-                <MudFileUpload T="IBrowserFile"
-                               Accept=".png,.jpg,.jpeg,.webp"
-                               MaximumFileCount="1"
-                               FilesChanged="OnFileUploadedAsync">
-                    <CustomContent Context="fileUpload">
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Default"
-                                   FullWidth="true"
-                                   StartIcon="@Icons.Material.Outlined.UploadFile"
-                                   OnClick="@fileUpload.OpenFilePickerAsync">
-                            Upload or drop image
-                        </MudButton>
-                    </CustomContent>
-                </MudFileUpload>
-
-                <div class="flex items-center gap-1.5">
-                    <input type="url"
-                           @bind="_imageUrl"
-                           @bind:event="oninput"
-                           @onkeydown="OnUrlKeyDownAsync"
-                           placeholder="https://... image URL"
-                           class="px-control h-8 min-w-0 flex-1 rounded-[4px] border border-[#3e3e3e] bg-[#181818] px-2.5 text-[13px] text-[#f2efe9] placeholder-[#8a857d] focus:outline-none" />
-                    <MudTooltip Text="Fetch and convert image from URL">
-                        <button type="button"
-                                disabled="@(Conversion.IsFetchingUrl || string.IsNullOrWhiteSpace(_imageUrl))"
-                                @onclick="LoadFromUrlAsync"
-                                class="px-btn shrink-0 border border-[#3e3e3e] bg-[#262626] px-2.5 text-[13px] text-[#f2efe9] hover:bg-[#2e2e2e] disabled:text-[#8a857d] cursor-pointer">
-                            @(Conversion.IsFetchingUrl ? "..." : "Load")
-                        </button>
-                    </MudTooltip>
-                </div>
-
-                <div class="flex items-center justify-between gap-2 rounded-[4px] border border-[#2d2d2d] bg-[#181818] px-3 py-2">
-                    <div class="min-w-0 flex-1">
-                        <div class="truncate text-[13px] text-[#f2efe9]" title="@Conversion.SourceFileName">
-                            @Conversion.SourceFileName
-                        </div>
-                        <div class="mt-0.5 text-xs text-[#bdb8af]">
-                            @(Conversion.SourceBytes is null ? "Drop, paste (Ctrl+V), or enter URL" : "Ctrl+V or drop to replace")
-                        </div>
-                    </div>
-                    <MudTooltip Text="Load a built-in test image">
-                        <MudButton Variant="Variant.Text"
-                                   Color="Color.Default"
-                                   Size="Size.Small"
-                                   OnClick="LoadSampleImageAsync">
-                            Try a sample
-                        </MudButton>
-                    </MudTooltip>
-                </div>
-            </div>
-
-            @* Sampling & Tonal Adjustments *@
-            <div class="px-well flex flex-col gap-3.5 p-3.5">
-                <div class="flex items-center justify-between">
-                    <span class="text-sm font-semibold text-[#f2efe9]">Adjustments</span>
-                    @if (Conversion.HasModifiedConversionSettings)
-                    {
-                        <MudTooltip Text="Reset sliders and brightness options to defaults">
-                            <button type="button"
-                                    @onclick="ResetAdjustmentsAsync"
-                                    class="px-control rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-2 py-0.5 text-xs text-[#bdb8af] hover:border-[#505050] hover:text-[#f2efe9] transition-colors duration-150 cursor-pointer">
-                                Reset
-                            </button>
-                        </MudTooltip>
-                    }
-                </div>
-
-                @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
-                {
-                    <div class="flex flex-col gap-1">
-                        <div class="flex justify-between text-[13px] text-[#f2efe9]">
-                            <span>Columns</span>
-                            <span class="font-mono text-xs text-[#bdb8af]">@Conversion.AsciiWidth</span>
-                        </div>
-                        <MudSlider T="int"
-                                   Value="Conversion.AsciiWidth"
-                                   ValueChanged="OnAsciiWidthChanged"
-                                   Min="16"
-                                   Max="160"
-                                   Step="4"
-                                   Color="Color.Primary" />
-                    </div>
-
-                    <div class="flex flex-col gap-1">
-                        <div class="flex justify-between text-[13px] text-[#f2efe9]">
-                            <span>Font aspect ratio</span>
-                            <span class="font-mono text-xs text-[#bdb8af]">@Conversion.FontAspectRatio.ToString("0.00", CultureInfo.InvariantCulture)</span>
-                        </div>
-                        <MudSlider T="double"
-                                   Value="Conversion.FontAspectRatio"
-                                   ValueChanged="OnFontAspectRatioChanged"
-                                   Min="0.35"
-                                   Max="1.00"
-                                   Step="0.05"
-                                   Color="Color.Primary" />
-                    </div>
-                }
-                else
-                {
-                    <div class="flex flex-col gap-1">
-                        <div class="flex justify-between text-[13px] text-[#f2efe9]">
-                            <span>Grid size</span>
-                            <span class="font-mono text-xs text-[#bdb8af]">@Conversion.PixelGridSize&times;@Conversion.PixelGridSize</span>
-                        </div>
-                        <MudSlider T="int"
-                                   Value="Conversion.PixelGridSize"
-                                   ValueChanged="OnPixelGridSizeChanged"
-                                   Min="8"
-                                   Max="128"
-                                   Step="4"
-                                   Color="Color.Primary" />
-                    </div>
-                }
-
-                <div class="flex flex-col gap-1">
-                    <div class="flex justify-between text-[13px] text-[#f2efe9]">
-                        <span>Brightness</span>
-                        <span class="font-mono text-xs text-[#bdb8af]">@Conversion.Brightness.ToString("0.00", CultureInfo.InvariantCulture)</span>
-                    </div>
-                    <MudSlider T="float"
-                               Value="Conversion.Brightness"
-                               ValueChanged="OnBrightnessChanged"
-                               Min="0.30f"
-                               Max="2.00f"
-                               Step="0.05f"
-                               Color="Color.Primary" />
-                </div>
-
-                <div class="flex flex-col gap-1">
-                    <div class="flex justify-between text-[13px] text-[#f2efe9]">
-                        <span>Contrast</span>
-                        <span class="font-mono text-xs text-[#bdb8af]">@Conversion.Contrast.ToString("0.00", CultureInfo.InvariantCulture)</span>
-                    </div>
-                    <MudSlider T="float"
-                               Value="Conversion.Contrast"
-                               ValueChanged="OnContrastChanged"
-                               Min="0.30f"
-                               Max="2.00f"
-                               Step="0.05f"
-                               Color="Color.Primary" />
-                </div>
-
-                <MudSwitch T="bool"
-                           Value="Conversion.InvertBrightness"
-                           ValueChanged="OnInvertChanged"
-                           Color="Color.Primary"
-                           Label="Invert brightness"
-                           Size="Size.Small" />
-            </div>
+            <p class="mb-0 mt-2 truncate text-xs text-[#e5a030]" title="@Conversion.SourceFileName">
+                Picture: @Conversion.SourceFileName
+            </p>
         }
-        else if (_activeTab == InspectorTab.Style)
+    </section>
+
+    <section class="border-b border-[#2d2d2d] py-4">
+        <h2 class="mb-3 mt-0 flex items-center gap-2 text-sm font-semibold text-[#f2efe9]">
+            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#e5a030] text-xs font-bold text-[#14110b]">2</span>
+            Pick a style
+        </h2>
+
+        <div class="grid grid-cols-2 gap-2">
+            <button type="button"
+                    aria-pressed="@(StudioState.CurrentProjectMode == ProjectMode.PixelArt)"
+                    @onclick="() => OnModeChangedAsync(ProjectMode.PixelArt)"
+                    class="@(StudioState.CurrentProjectMode == ProjectMode.PixelArt ? "border-[#e5a030] bg-[#e5a030]/10" : "border-[#3e3e3e] bg-[#212121] hover:border-[#606060]") flex min-h-28 flex-col items-center justify-center gap-2 rounded-[8px] border p-3 text-center">
+                <span class="grid h-10 w-10 grid-cols-3 gap-0.5 overflow-hidden rounded border border-[#3e3e3e] bg-[#141414] p-1">
+                    <span class="bg-[#e5a030]"></span><span class="bg-[#2e8b78]"></span><span class="bg-[#e5a030]"></span>
+                    <span class="bg-[#2e8b78]"></span><span class="bg-[#d65b4a]"></span><span class="bg-[#2e8b78]"></span>
+                    <span class="bg-[#e5a030]"></span><span class="bg-[#2e8b78]"></span><span class="bg-[#e5a030]"></span>
+                </span>
+                <span class="text-sm font-semibold text-[#f2efe9]">Pixel art</span>
+                <span class="text-[11px] text-[#bdb8af]">Blocky colors</span>
+            </button>
+
+            <button type="button"
+                    aria-pressed="@(StudioState.CurrentProjectMode == ProjectMode.Ascii)"
+                    @onclick="() => OnModeChangedAsync(ProjectMode.Ascii)"
+                    class="@(StudioState.CurrentProjectMode == ProjectMode.Ascii ? "border-[#e5a030] bg-[#e5a030]/10" : "border-[#3e3e3e] bg-[#212121] hover:border-[#606060]") flex min-h-28 flex-col items-center justify-center gap-2 rounded-[8px] border p-3 text-center">
+                <span class="flex h-10 w-10 items-center justify-center rounded border border-[#3e3e3e] bg-[#141414] font-mono text-[10px] leading-tight text-[#e5a030]">@("#%@*+")</span>
+                <span class="text-sm font-semibold text-[#f2efe9]">Text art</span>
+                <span class="text-[11px] text-[#bdb8af]">Made from characters</span>
+            </button>
+        </div>
+
+        @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
         {
-            <div class="px-well flex flex-col gap-3 p-3.5">
-                <div class="text-sm font-semibold text-[#f2efe9]">Mode &amp; style</div>
-
-                <MudToggleGroup T="ProjectMode"
-                                Value="StudioState.CurrentProjectMode"
-                                ValueChanged="OnModeChangedAsync"
-                                Color="Color.Primary"
-                                CheckMark="false"
-                                FixedContent="true"
-                                Outlined="true"
-                                SelectionMode="SelectionMode.SingleSelection"
-                                Class="w-full">
-                    <MudToggleItem Value="ProjectMode.Ascii" Text="ASCII" />
-                    <MudToggleItem Value="ProjectMode.PixelArt" Text="Pixel art" />
-                </MudToggleGroup>
-
-                @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
-                {
-                    <div class="flex flex-col gap-3 pt-1">
-                        <div class="flex flex-col gap-1.5">
-                            <span class="text-xs font-medium text-[#bdb8af]">Presets</span>
-                            <div class="grid grid-cols-2 gap-1.5">
-                                @foreach (var preset in _quickPresets)
-                                {
-                                    var active = Conversion.ActivePreset == preset.Preset;
-                                    <MudTooltip Text="@GetPresetTooltip(preset.Preset)">
-                                        <button type="button"
-                                                @onclick="() => ApplyPresetAsync(preset.Preset)"
-                                                class="@(active ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#262626] text-[#f2efe9] hover:bg-[#2e2e2e]") px-control h-8 w-full rounded-[4px] border px-2 text-[13px] font-medium transition-colors duration-150 cursor-pointer">
-                                            @preset.Label
-                                        </button>
-                                    </MudTooltip>
-                                }
-                            </div>
-                        </div>
-
-                        <MudSelect T="string"
-                                   Label="Character ramp"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   Value="Conversion.RampPreset"
-                                   ValueChanged="OnRampPresetChanged">
-                            <MudSelectItem Value="@("Standard")">Standard (@@%#*+=-:. )</MudSelectItem>
-                            <MudSelectItem Value="@("Dense")">Dense (70-char)</MudSelectItem>
-                            <MudSelectItem Value="@("Blocks")">Blocks (&#9608;&#9619;&#9618;&#9617; )</MudSelectItem>
-                            <MudSelectItem Value="@("Minimal")">Minimal (#+-. )</MudSelectItem>
-                            <MudSelectItem Value="@("Custom")">Custom ramp</MudSelectItem>
-                        </MudSelect>
-
-                        @if (Conversion.RampPreset == "Custom")
-                        {
-                            <MudTextField T="string"
-                                          Label="Custom characters"
-                                          Variant="Variant.Outlined"
-                                          Margin="Margin.Dense"
-                                          Value="Conversion.CustomRamp"
-                                          ValueChanged="OnCustomRampChanged"
-                                          HelperText="Darkest/dense on left to space on right" />
-                        }
-
-                        <MudTooltip Text="Detect directional edges with Sobel filters for / \ | - characters">
-                            <MudSwitch T="bool"
-                                       Value="Conversion.EdgeAware"
-                                       ValueChanged="OnEdgeAwareChanged"
-                                       Color="Color.Primary"
-                                       Label="Edge-aware (/ \ | -)"
-                                       Size="Size.Small" />
-                        </MudTooltip>
-                    </div>
-                }
-                else
-                {
-                    <div class="flex flex-col gap-3 pt-1">
-                        <div class="flex items-end gap-1.5">
-                            <div class="min-w-0 flex-1">
-                                <MudSelect T="Guid"
-                                           Label="Palette"
-                                           Variant="Variant.Outlined"
-                                           Margin="Margin.Dense"
-                                           Value="Conversion.SelectedPaletteId"
-                                           ValueChanged="OnPaletteChanged">
-                                    @foreach (var palette in Conversion.Palettes)
-                                    {
-                                        <MudSelectItem Value="@palette.Id">
-                                            @(palette.CreatedBy == "Pixcii Built-in" ? palette.Name : $"{palette.Name} (Custom)")
-                                        </MudSelectItem>
-                                    }
-                                </MudSelect>
-                            </div>
-                            <MudTooltip Text="Create custom palette (Hex list or Lospec import)">
-                                <button type="button"
-                                        @onclick="OpenCreatePaletteDialogAsync"
-                                        class="px-control h-9 shrink-0 rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-2.5 text-xs font-medium text-[#f2efe9] hover:bg-[#2e2e2e] cursor-pointer">
-                                    + Custom
-                                </button>
-                            </MudTooltip>
-                            @if (CanDeleteSelectedPalette)
-                            {
-                                <MudTooltip Text="Delete custom palette">
-                                    <button type="button"
-                                            @onclick="DeleteSelectedPaletteAsync"
-                                            class="px-control flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] border border-[#3e3e3e] bg-[#262626] text-[#c95a52] hover:border-[#c95a52] hover:bg-[#c95a52]/10 cursor-pointer"
-                                            aria-label="Delete custom palette">
-                                        <MudIcon Icon="@Icons.Material.Outlined.DeleteOutline" Size="Size.Small" />
-                                    </button>
-                                </MudTooltip>
-                            }
-                        </div>
-
-                        @if (Conversion.ActivePaletteColors.Length > 0)
-                        {
-                            <div class="flex flex-wrap gap-1.5 rounded-[4px] border border-[#2d2d2d] bg-[#181818] p-2.5">
-                                @foreach (var hex in Conversion.ActivePaletteColors)
-                                {
-                                    var isPaintActive = string.Equals(StudioState.PrimaryColor, hex, StringComparison.OrdinalIgnoreCase)
-                                        && StudioState.ActiveTool != StudioTool.Eraser;
-                                    <MudTooltip Text="@($"Use color {hex}")">
-                                        <button type="button"
-                                                @onclick="() => SelectPaintColor(hex)"
-                                                class="@(isPaintActive ? "border-[#e5a030] ring-1 ring-[#e5a030]" : "border-[#3e3e3e] hover:border-[#6a6760]") px-control h-6 w-6 rounded-[2px] border transition-colors duration-150 cursor-pointer"
-                                                style="@($"background-color: {hex};")">
-                                        </button>
-                                    </MudTooltip>
-                                }
-                            </div>
-                        }
-
-                        <MudTooltip Text="Blend nearby palette shades to reduce color banding">
-                            <MudSwitch T="bool"
-                                       Value="Conversion.ApplyDithering"
-                                       ValueChanged="OnDitheringChanged"
-                                       Color="Color.Primary"
-                                       Label="Floyd-Steinberg dithering"
-                                       Size="Size.Small" />
-                        </MudTooltip>
-                    </div>
-                }
+            <div class="mt-4">
+                <div class="mb-1 flex items-center justify-between text-xs text-[#bdb8af]">
+                    <span>Detail</span>
+                    <span class="font-mono text-[#f2efe9]">@Conversion.AsciiWidth columns</span>
+                </div>
+                <MudSlider T="int"
+                           Value="Conversion.AsciiWidth"
+                           ValueChanged="OnAsciiWidthChanged"
+                           Min="16"
+                           Max="160"
+                           Step="4"
+                           Color="Color.Primary" />
+                <div class="flex justify-between text-[11px] text-[#8a857d]"><span>Chunky</span><span>Detailed</span></div>
             </div>
         }
         else
         {
-            <div class="px-well flex flex-col gap-3.5 p-3.5">
-                <div class="text-sm font-semibold text-[#f2efe9]">Output appearance</div>
+            <div class="mt-4">
+                <div class="mb-1 flex items-center justify-between text-xs text-[#bdb8af]">
+                    <span>Detail</span>
+                    <span class="font-mono text-[#f2efe9]">@Conversion.PixelGridSize&times;@Conversion.PixelGridSize</span>
+                </div>
+                <MudSlider T="int"
+                           Value="Conversion.PixelGridSize"
+                           ValueChanged="OnPixelGridSizeChanged"
+                           Min="8"
+                           Max="128"
+                           Step="4"
+                           Color="Color.Primary" />
+                <div class="flex justify-between text-[11px] text-[#8a857d]"><span>Chunky</span><span>Detailed</span></div>
+            </div>
+        }
+    </section>
+
+    <section class="pt-4">
+        <h2 class="mb-2 mt-0 flex items-center gap-2 text-sm font-semibold text-[#f2efe9]">
+            <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#e5a030] text-xs font-bold text-[#14110b]">3</span>
+            Download
+        </h2>
+        <p class="mb-3 mt-0 text-xs text-[#bdb8af]">Save your finished picture in the format and size you need.</p>
+        <button type="button"
+                disabled="@(!HasActiveCanvas)"
+                @onclick="StudioState.RequestDownload"
+                class="px-btn flex min-h-11 w-full items-center justify-center gap-2 rounded-[4px] bg-[#e5a030] px-4 text-sm font-semibold text-[#14110b] hover:bg-[#f0b24a] disabled:opacity-50">
+            <MudIcon Icon="@Icons.Material.Outlined.Download" Size="Size.Small" />
+            Download
+        </button>
+
+        <div class="mt-4 rounded-[6px] border border-[#2d2d2d] bg-[#212121] px-3 py-2">
+            <MudSwitch T="bool"
+                       Value="StudioState.TouchUpEnabled"
+                       ValueChanged="StudioState.SetTouchUpEnabled"
+                       Color="Color.Primary"
+                       Label="Touch up"
+                       Size="Size.Small" />
+            <p class="mb-0 mt-0.5 pl-10 text-[11px] text-[#bdb8af]">Edit individual pixels or characters.</p>
+        </div>
+    </section>
+
+    <div class="mt-4 border-t border-[#2d2d2d] pt-3">
+        <button type="button"
+                aria-expanded="@_showMoreOptions"
+                @onclick="() => _showMoreOptions = !_showMoreOptions"
+                class="flex min-h-10 w-full items-center justify-between rounded-[4px] px-2 text-left text-sm font-medium text-[#bdb8af] hover:bg-[#212121] hover:text-[#f2efe9]">
+            <span>More options</span>
+            <MudIcon Icon="@(_showMoreOptions ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)" Size="Size.Small" />
+        </button>
+
+        @if (_showMoreOptions)
+        {
+            <div class="mt-3 flex flex-col gap-4">
+                <section class="px-well flex flex-col gap-3 p-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-semibold text-[#f2efe9]">Adjust the picture</span>
+                        @if (Conversion.HasModifiedConversionSettings)
+                        {
+                            <button type="button" @onclick="ResetAdjustmentsAsync" class="text-xs text-[#e5a030] hover:underline">Reset</button>
+                        }
+                    </div>
+
+                    @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
+                    {
+                        <div>
+                            <div class="mb-1 flex justify-between text-xs text-[#bdb8af]">
+                                <span>Text shape</span>
+                                <span>@Conversion.FontAspectRatio.ToString("0.00", CultureInfo.InvariantCulture)</span>
+                            </div>
+                            <MudSlider T="double" Value="Conversion.FontAspectRatio" ValueChanged="OnFontAspectRatioChanged" Min="0.35" Max="1.00" Step="0.05" Color="Color.Primary" />
+                        </div>
+                    }
+
+                    <div>
+                        <div class="mb-1 flex justify-between text-xs text-[#bdb8af]">
+                            <span>Brightness</span><span>@Conversion.Brightness.ToString("0.00", CultureInfo.InvariantCulture)</span>
+                        </div>
+                        <MudSlider T="float" Value="Conversion.Brightness" ValueChanged="OnBrightnessChanged" Min="0.30f" Max="2.00f" Step="0.05f" Color="Color.Primary" />
+                    </div>
+                    <div>
+                        <div class="mb-1 flex justify-between text-xs text-[#bdb8af]">
+                            <span>Contrast</span><span>@Conversion.Contrast.ToString("0.00", CultureInfo.InvariantCulture)</span>
+                        </div>
+                        <MudSlider T="float" Value="Conversion.Contrast" ValueChanged="OnContrastChanged" Min="0.30f" Max="2.00f" Step="0.05f" Color="Color.Primary" />
+                    </div>
+                    <MudSwitch T="bool" Value="Conversion.InvertBrightness" ValueChanged="OnInvertChanged" Color="Color.Primary" Label="Invert light and dark" Size="Size.Small" />
+                </section>
 
                 @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
                 {
-                    <MudSelect T="AsciiColorMode"
-                               Label="Color output"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense"
-                               Value="Conversion.AsciiColorMode"
-                               ValueChanged="OnAsciiColorModeChanged">
-                        <MudSelectItem Value="AsciiColorMode.FullColorHtml">Full color</MudSelectItem>
-                        <MudSelectItem Value="AsciiColorMode.MatrixGreen">Phosphor green</MudSelectItem>
-                        <MudSelectItem Value="AsciiColorMode.Monochrome">Monochrome</MudSelectItem>
-                    </MudSelect>
-
-                    <div class="flex flex-col gap-1.5">
-                        <div class="flex items-center justify-between text-xs text-[#bdb8af]">
-                            <span>Output background</span>
-                            <span>@(Conversion.LightBackground ? "Auto-inverted" : "Dark")</span>
+                    <section class="px-well flex flex-col gap-3 p-3">
+                        <div class="text-sm font-semibold text-[#f2efe9]">Text style</div>
+                        <div class="grid grid-cols-2 gap-2">
+                            @foreach (var preset in _quickPresets)
+                            {
+                                var active = Conversion.ActivePreset == preset.Preset;
+                                <button type="button"
+                                        disabled="@(Conversion.SourceBytes is null)"
+                                        @onclick="() => ApplyPresetAsync(preset.Preset)"
+                                        class="@(active ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#262626] text-[#f2efe9] hover:bg-[#2e2e2e]") min-h-10 rounded-[4px] border px-2 text-xs font-medium disabled:opacity-50">
+                                    @preset.Label
+                                </button>
+                            }
                         </div>
+
+                        <MudSelect T="string"
+                                   Label="Text style"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Value="Conversion.RampPreset"
+                                   ValueChanged="OnRampPresetChanged">
+                            <MudSelectItem Value="@("Standard")">Classic</MudSelectItem>
+                            <MudSelectItem Value="@("Dense")">Dense</MudSelectItem>
+                            <MudSelectItem Value="@("Blocks")">Blocks</MudSelectItem>
+                            <MudSelectItem Value="@("Minimal")">Minimal</MudSelectItem>
+                            <MudSelectItem Value="@("Custom")">Custom</MudSelectItem>
+                        </MudSelect>
+                        @if (Conversion.RampPreset == "Custom")
+                        {
+                            <MudTextField T="string"
+                                          Label="Custom text style"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense"
+                                          Value="Conversion.CustomRamp"
+                                          ValueChanged="OnCustomRampChanged"
+                                          HelperText="Darkest character first, lightest last." />
+                        }
+                        <MudSwitch T="bool" Value="Conversion.EdgeAware" ValueChanged="OnEdgeAwareChanged" Color="Color.Primary" Label="Emphasize edges" Size="Size.Small" />
+                        <MudSelect T="AsciiColorMode"
+                                   Label="Text color"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Value="Conversion.AsciiColorMode"
+                                   ValueChanged="OnAsciiColorModeChanged">
+                            <MudSelectItem Value="AsciiColorMode.FullColorHtml">Full color</MudSelectItem>
+                            <MudSelectItem Value="AsciiColorMode.MatrixGreen">Green</MudSelectItem>
+                            <MudSelectItem Value="AsciiColorMode.Monochrome">One color</MudSelectItem>
+                        </MudSelect>
                         <MudToggleGroup T="bool"
                                         Value="Conversion.LightBackground"
                                         ValueChanged="OnLightBackgroundChanged"
@@ -356,148 +253,100 @@
                                         Outlined="true"
                                         SelectionMode="SelectionMode.SingleSelection"
                                         Class="w-full">
-                            <MudToggleItem Value="false" Text="Dark" />
-                            <MudToggleItem Value="true" Text="Light" />
+                            <MudToggleItem Value="false" Text="Dark background" />
+                            <MudToggleItem Value="true" Text="Light background" />
                         </MudToggleGroup>
-                    </div>
-
-                    <MudTooltip Text="Copy plain text ASCII characters to clipboard">
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Default"
-                                   FullWidth="true"
-                                   StartIcon="@Icons.Material.Outlined.ContentCopy"
-                                   Disabled="@(StudioState.CurrentAscii is null)"
-                                   OnClick="CopyAsciiPlainTextAsync">
-                            Copy plain text
-                        </MudButton>
-                    </MudTooltip>
+                    </section>
                 }
                 else
                 {
-                    <div class="rounded-[4px] border border-[#2d2d2d] bg-[#181818] p-3 text-[13px] text-[#bdb8af]">
-                        Pixel output uses crisp nearest-neighbor scaling and stores one lossless hex grid.
-                    </div>
+                    <section class="px-well flex flex-col gap-3 p-3">
+                        <div class="text-sm font-semibold text-[#f2efe9]">Colors</div>
+                        <div class="flex items-end gap-2">
+                            <MudSelect T="Guid"
+                                       Label="Color palette"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       Value="Conversion.SelectedPaletteId"
+                                       ValueChanged="OnPaletteChanged">
+                                @foreach (var palette in Conversion.Palettes)
+                                {
+                                    <MudSelectItem Value="@palette.Id">@palette.Name</MudSelectItem>
+                                }
+                            </MudSelect>
+                            <MudTooltip Text="Create a palette or import one">
+                                <button type="button"
+                                        @onclick="OpenCreatePaletteDialogAsync"
+                                        class="px-btn min-h-10 shrink-0 rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-2 text-xs text-[#f2efe9] hover:bg-[#2e2e2e]">
+                                    + Add
+                                </button>
+                            </MudTooltip>
+                            @if (CanDeleteSelectedPalette)
+                            {
+                                <button type="button"
+                                        aria-label="Delete this custom palette"
+                                        title="Delete this custom palette"
+                                        @onclick="DeleteSelectedPaletteAsync"
+                                        class="px-btn min-h-10 shrink-0 rounded-[4px] border border-[#3e3e3e] px-2 text-xs text-[#e07a72] hover:border-[#c95a52]">
+                                    Delete
+                                </button>
+                            }
+                        </div>
+                        @if (Conversion.ActivePaletteColors.Length > 0)
+                        {
+                            <div class="flex flex-wrap gap-2 rounded-[4px] border border-[#2d2d2d] bg-[#181818] p-2.5">
+                                @foreach (var hex in Conversion.ActivePaletteColors)
+                                {
+                                    <button type="button"
+                                            @onclick="() => SelectPaintColor(hex)"
+                                            aria-label="@($"Choose color {hex}")"
+                                            title="@hex"
+                                            class="h-8 w-8 rounded-[4px] border border-[#3e3e3e]"
+                                            style="@($"background-color:{hex}")">
+                                    </button>
+                                }
+                            </div>
+                        }
+                        <MudSwitch T="bool" Value="Conversion.ApplyDithering" ValueChanged="OnDitheringChanged" Color="Color.Primary" Label="Blend nearby colors" Size="Size.Small" />
+                    </section>
                 }
-            </div>
-
-            <div class="px-well flex flex-col gap-2.5 p-3.5">
-                <div class="text-[13px] font-semibold text-[#f2efe9]">Touch-up</div>
-                <p class="m-0 text-xs text-[#bdb8af]">
-                    Switch to Editor mode for per-cell brush tools and palette swaps.
-                </p>
-                <MudTooltip Text="Open pixel/ASCII brush tools">
-                    <MudButton Variant="Variant.Outlined"
-                               Color="Color.Default"
-                               FullWidth="true"
-                               StartIcon="@Icons.Material.Outlined.Edit"
-                               OnClick="() => StudioState.SetWorkspaceMode(WorkspaceMode.Editor)">
-                        Open Editor mode
-                    </MudButton>
-                </MudTooltip>
             </div>
         }
     </div>
 </aside>
 
 @code {
-    private enum InspectorTab { Source, Style, Output }
-
-    private const long MaxUploadSizeBytes = 5 * 1024 * 1024;
-
-    [Parameter]
-    public bool MobileExpanded { get; set; }
-
-    private static readonly (InspectorTab Key, string Label)[] _tabs =
-    [
-        (InspectorTab.Source, "Source"),
-        (InspectorTab.Style, "Style"),
-        (InspectorTab.Output, "Output")
-    ];
-
     private static readonly (AsciiQuickPreset Preset, string Label)[] _quickPresets =
     [
-        (AsciiQuickPreset.Terminal, "Terminal"),
+        (AsciiQuickPreset.Terminal, "Classic"),
         (AsciiQuickPreset.Newsprint, "Newsprint"),
-        (AsciiQuickPreset.Matrix, "Matrix"),
-        (AsciiQuickPreset.Blocks, "Blocks")
+        (AsciiQuickPreset.Matrix, "Green glow"),
+        (AsciiQuickPreset.Blocks, "Color blocks")
     ];
 
-    private InspectorTab _activeTab = InspectorTab.Source;
+    private const long MaxUploadSizeBytes = 5 * 1024 * 1024;
     private ElementReference _dropZoneRef;
     private DotNetObjectReference<StudioInspector>? _dotNetRef;
     private bool _inputAttached;
+    private bool _showMoreOptions;
     private string _imageUrl = string.Empty;
     private string? _lastReportedError;
     private string? _currentUserDisplayName;
-
     private CustomPalette? SelectedPalette =>
-        Conversion.Palettes.FirstOrDefault(p => p.Id == Conversion.SelectedPaletteId);
+        Conversion.Palettes.FirstOrDefault(palette => palette.Id == Conversion.SelectedPaletteId);
+    private bool CanDeleteSelectedPalette =>
+        SelectedPalette is { } palette
+        && !string.Equals(palette.CreatedBy, "Pixcii Built-in", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(palette.CreatedBy, _currentUserDisplayName, StringComparison.OrdinalIgnoreCase);
 
-    private bool CanDeleteSelectedPalette
-    {
-        get
-        {
-            var selected = SelectedPalette;
-            if (selected is null
-                || string.Equals(selected.CreatedBy, "Pixcii Built-in", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            return !string.IsNullOrWhiteSpace(_currentUserDisplayName)
-                && string.Equals(selected.CreatedBy, _currentUserDisplayName, StringComparison.OrdinalIgnoreCase);
-        }
-    }
-
-    private static string GetPresetTooltip(AsciiQuickPreset preset) => preset switch
-    {
-        AsciiQuickPreset.Terminal => "Classic dark background with edge-aware characters",
-        AsciiQuickPreset.Newsprint => "High-contrast monochrome text on a light background",
-        AsciiQuickPreset.Matrix => "Green phosphor glow on dark charcoal",
-        AsciiQuickPreset.Blocks => "Full-color shaded Unicode block characters",
-        _ => "Apply preset style"
-    };
-
-    private async Task OpenCreatePaletteDialogAsync()
-    {
-        var dialog = await DialogService.ShowAsync<CreatePaletteDialog>(
-            "Custom Palette",
-            new DialogOptions
-            {
-                CloseOnEscapeKey = true,
-                MaxWidth = MaxWidth.Small,
-                FullWidth = true
-            });
-
-        await dialog.Result;
-    }
-
-    private async Task DeleteSelectedPaletteAsync()
-    {
-        var selected = SelectedPalette;
-        if (selected is null || !CanDeleteSelectedPalette || string.IsNullOrWhiteSpace(_currentUserDisplayName))
-        {
-            return;
-        }
-
-        try
-        {
-            var deleted = await ProjectService.DeletePaletteAsync(selected.Id, _currentUserDisplayName);
-            if (deleted)
-            {
-                await Conversion.ReloadPalettesAsync();
-                Snackbar.Add($"Deleted palette \"{selected.Name}\".", Severity.Success);
-            }
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add(ex.Message, Severity.Error);
-        }
-    }
+    private bool HasActiveCanvas =>
+        StudioState.CurrentProjectMode == ProjectMode.Ascii
+            ? StudioState.CurrentAscii is not null
+            : StudioState.CurrentPixel is not null;
 
     protected override async Task OnInitializedAsync()
     {
-        StudioState.OnChange += HandleChanged;
+        StudioState.OnChange += HandleStateChanged;
         Conversion.OnChange += HandleConversionChanged;
         var user = await UserSession.GetCurrentUserAsync();
         _currentUserDisplayName = user?.DisplayName;
@@ -505,21 +354,14 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && !_inputAttached)
+        if (!firstRender || _inputAttached)
         {
-            _dotNetRef ??= DotNetObjectReference.Create(this);
-            try
-            {
-                await JS.InvokeVoidAsync("pixciiInput.attach", _dropZoneRef, _dotNetRef, true);
-                _inputAttached = true;
-            }
-            catch (JSDisconnectedException)
-            {
-            }
-            catch (TaskCanceledException)
-            {
-            }
+            return;
         }
+
+        _dotNetRef ??= DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("pixciiInput.attach", _dropZoneRef, _dotNetRef, true);
+        _inputAttached = true;
     }
 
     [JSInvokable]
@@ -537,25 +379,7 @@
     }
 
     [JSInvokable]
-    public void OnExternalImageError(string message)
-    {
-        Snackbar.Add(message, Severity.Warning);
-    }
-
-    private async Task OnModeChangedAsync(ProjectMode mode)
-    {
-        if (mode == StudioState.CurrentProjectMode)
-        {
-            return;
-        }
-
-        await Conversion.SwitchModeAsync(mode);
-    }
-
-    private async Task ApplyPresetAsync(AsciiQuickPreset preset)
-    {
-        await Conversion.ApplyPresetAsync(preset);
-    }
+    public void OnExternalImageError(string message) => Snackbar.Add(message, Severity.Warning);
 
     private async Task OnFileUploadedAsync(IBrowserFile? file)
     {
@@ -563,7 +387,6 @@
         {
             return;
         }
-
         if (file.Size > MaxUploadSizeBytes)
         {
             Snackbar.Add("Image exceeds the 5 MB limit.", Severity.Warning);
@@ -573,9 +396,9 @@
         try
         {
             await using var stream = file.OpenReadStream(MaxUploadSizeBytes);
-            await using var ms = new MemoryStream();
-            await stream.CopyToAsync(ms);
-            await Conversion.LoadUploadedImageAsync(ms.ToArray(), file.Name);
+            await using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            await Conversion.LoadUploadedImageAsync(memory.ToArray(), file.Name);
         }
         catch (Exception ex)
         {
@@ -589,7 +412,6 @@
         {
             return;
         }
-
         try
         {
             await Conversion.LoadFromUrlAsync(_imageUrl);
@@ -601,38 +423,19 @@
         }
     }
 
-    private Task OnUrlKeyDownAsync(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-        {
-            return LoadFromUrlAsync();
-        }
-        return Task.CompletedTask;
-    }
+    private Task OnUrlKeyDownAsync(KeyboardEventArgs args)
+        => args.Key == "Enter" ? LoadFromUrlAsync() : Task.CompletedTask;
 
-    private async Task CopyAsciiPlainTextAsync()
+    private async Task OnModeChangedAsync(ProjectMode mode)
     {
-        if (StudioState.CurrentAscii is not { } ascii)
+        if (mode != StudioState.CurrentProjectMode)
         {
-            return;
-        }
-
-        try
-        {
-            var copied = await JS.InvokeAsync<bool>("pixciiDownload.copyText", ascii.PlainText);
-            Snackbar.Add(
-                copied ? "Copied text to clipboard." : "Clipboard copy failed in this browser context.",
-                copied ? Severity.Success : Severity.Warning);
-        }
-        catch
-        {
-            Snackbar.Add("Clipboard copy failed in this browser context.", Severity.Warning);
+            await Conversion.SwitchModeAsync(mode);
         }
     }
 
-    private Task LoadSampleImageAsync() => Conversion.LoadSampleImageAsync();
+    private Task ApplyPresetAsync(AsciiQuickPreset preset) => Conversion.ApplyPresetAsync(preset);
     private Task ResetAdjustmentsAsync() => Conversion.ResetAdjustmentsAsync();
-
     private void OnAsciiWidthChanged(int value) => Conversion.SetAsciiWidth(value);
     private void OnFontAspectRatioChanged(double value) => Conversion.SetFontAspectRatio(value);
     private void OnPixelGridSizeChanged(int value) => Conversion.SetPixelGridSize(value);
@@ -641,22 +444,55 @@
     private void OnInvertChanged(bool value) => Conversion.SetInvertBrightness(value);
     private void OnLightBackgroundChanged(bool value) => Conversion.SetLightBackground(value);
     private void OnEdgeAwareChanged(bool value) => Conversion.SetEdgeAware(value);
-    private void OnRampPresetChanged(string preset) => Conversion.SetRampPreset(preset);
+    private void OnRampPresetChanged(string value) => Conversion.SetRampPreset(value);
     private void OnCustomRampChanged(string value) => Conversion.SetCustomRamp(value);
-    private void OnAsciiColorModeChanged(AsciiColorMode mode) => Conversion.SetAsciiColorMode(mode);
-    private void OnPaletteChanged(Guid paletteId) => Conversion.SetPalette(paletteId);
-    private void OnDitheringChanged(bool enabled) => Conversion.SetDithering(enabled);
+    private void OnAsciiColorModeChanged(AsciiColorMode value) => Conversion.SetAsciiColorMode(value);
+    private void OnPaletteChanged(Guid value) => Conversion.SetPalette(value);
+    private void OnDitheringChanged(bool value) => Conversion.SetDithering(value);
 
-    private void SelectPaintColor(string hex)
+    private async Task OpenCreatePaletteDialogAsync()
     {
-        StudioState.SetPrimaryColor(hex);
+        var dialog = await DialogService.ShowAsync<CreatePaletteDialog>(
+            "Create a color palette",
+            new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = true });
+        await dialog.Result;
+    }
+
+    private async Task DeleteSelectedPaletteAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_currentUserDisplayName))
+        {
+            return;
+        }
+        var selected = Conversion.Palettes.FirstOrDefault(p => p.Id == Conversion.SelectedPaletteId);
+        if (selected is null || string.Equals(selected.CreatedBy, "Pixcii Built-in", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+        try
+        {
+            if (await ProjectService.DeletePaletteAsync(selected.Id, _currentUserDisplayName))
+            {
+                await Conversion.ReloadPalettesAsync();
+                Snackbar.Add($"Deleted palette \"{selected.Name}\".", Severity.Success);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private void SelectPaintColor(string color)
+    {
+        StudioState.SetPrimaryColor(color);
         if (StudioState.ActiveTool == StudioTool.Eraser)
         {
             StudioState.SelectTool(StudioTool.Pencil);
         }
     }
 
-    private void HandleChanged() => InvokeAsync(StateHasChanged);
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
 
     private void HandleConversionChanged()
     {
@@ -675,9 +511,8 @@
 
     public async ValueTask DisposeAsync()
     {
-        StudioState.OnChange -= HandleChanged;
+        StudioState.OnChange -= HandleStateChanged;
         Conversion.OnChange -= HandleConversionChanged;
-
         if (_inputAttached)
         {
             try
@@ -691,7 +526,6 @@
             {
             }
         }
-
         _dotNetRef?.Dispose();
     }
 }

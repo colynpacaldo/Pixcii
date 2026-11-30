@@ -7,6 +7,7 @@ public sealed class StudioStateService(UndoService undoService)
 {
     public event Action? OnChange;
     public event Action? OnStateRestored;
+    public event Action? OnDownloadRequested;
 
     private Func<Task>? _saveHandler;
     private Func<Task>? _newProjectHandler;
@@ -14,11 +15,10 @@ public sealed class StudioStateService(UndoService undoService)
 
     public Guid? LoadedProjectId { get; private set; }
     public Guid? LoadedProjectOwnerId { get; private set; }
-    public WorkspaceMode ActiveWorkspaceMode { get; private set; } = WorkspaceMode.Convert;
-    public bool QuickPaintEnabled { get; private set; }
-    public bool ToolRailExpanded { get; private set; }
+    public bool TouchUpEnabled { get; private set; }
     public StudioTool ActiveTool { get; private set; } = StudioTool.Pencil;
-    public string ProjectName { get; private set; } = "Untitled Sprite";
+    public string ProjectName { get; private set; } = "Untitled project";
+    public IReadOnlyList<string> RecentColors { get; private set; } = [];
     public string AuthorName { get; private set; } = string.Empty;
     public bool IsPublic { get; private set; }
     public int CanvasWidth { get; private set; } = 64;
@@ -44,26 +44,28 @@ public sealed class StudioStateService(UndoService undoService)
         NotifyStateChanged();
     }
 
-    public void SetWorkspaceMode(WorkspaceMode mode)
+    public void SetProjectName(string title)
     {
-        ActiveWorkspaceMode = mode;
-        QuickPaintEnabled = mode == WorkspaceMode.Editor;
+        var normalized = string.IsNullOrWhiteSpace(title) ? "Untitled project" : title.Trim();
+        if (string.Equals(ProjectName, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        ProjectName = normalized;
+        HasUnsavedChanges = true;
         NotifyStateChanged();
     }
 
-    public void SetQuickPaintEnabled(bool enabled)
+    public void RequestDownload() => OnDownloadRequested?.Invoke();
+
+    public void SetTouchUpEnabled(bool enabled)
     {
-        if (QuickPaintEnabled != enabled)
+        if (TouchUpEnabled != enabled)
         {
-            QuickPaintEnabled = enabled;
+            TouchUpEnabled = enabled;
             NotifyStateChanged();
         }
-    }
-
-    public void ToggleToolRail()
-    {
-        ToolRailExpanded = !ToolRailExpanded;
-        NotifyStateChanged();
     }
 
     public void SetLoadedProjectId(Guid? projectId, Guid? ownerId = null)
@@ -92,6 +94,7 @@ public sealed class StudioStateService(UndoService undoService)
     public void SetPrimaryColor(string hex)
     {
         PrimaryColor = hex;
+        RecentColors = [hex, .. RecentColors.Where(color => !string.Equals(color, hex, StringComparison.OrdinalIgnoreCase)).Take(7)];
         NotifyStateChanged();
     }
 
@@ -166,13 +169,12 @@ public sealed class StudioStateService(UndoService undoService)
         ActiveTool = StudioTool.Pencil;
         ActiveAsciiGlyph = '@';
         PrimaryColor = "#E5A030";
-        ActiveWorkspaceMode = WorkspaceMode.Convert;
-        QuickPaintEnabled = false;
+        TouchUpEnabled = false;
         HasUnsavedChanges = false;
         CurrentProjectMode = ProjectMode.Ascii;
         CurrentAscii = null;
         CurrentPixel = null;
-        ProjectName = "Untitled Sprite";
+        ProjectName = "Untitled project";
         AuthorName = string.Empty;
         IsPublic = false;
         CanvasWidth = 64;

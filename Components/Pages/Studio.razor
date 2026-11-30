@@ -13,123 +13,26 @@
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
-<PageTitle>@(StudioState.ActiveWorkspaceMode == WorkspaceMode.Editor ? "Pixcii — Editor" : "Pixcii — Convert")</PageTitle>
+<PageTitle>Pixcii — Make art</PageTitle>
 
 <div class="flex h-full w-full min-w-0 flex-col gap-3 overflow-y-auto bg-[#111111] p-2.5 sm:p-3 lg:flex-row lg:overflow-hidden">
-    @if (StudioState.QuickPaintEnabled)
+    <StudioInspector />
+
+    @if (StudioState.TouchUpEnabled)
     {
         <StudioToolbar />
     }
 
-    @if (StudioState.ActiveWorkspaceMode == WorkspaceMode.Convert)
-    {
-        <div class="px-panel flex flex-col gap-3 p-3 lg:hidden">
-            <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-semibold uppercase tracking-wide text-[#bdb8af]">Quick convert</span>
-                <button type="button"
-                        @onclick="() => _mobileMoreOptions = !_mobileMoreOptions"
-                        class="px-control rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-2.5 py-1 text-xs font-medium text-[#f2efe9] hover:bg-[#2e2e2e] cursor-pointer">
-                    @(_mobileMoreOptions ? "Fewer options" : "More options")
-                </button>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-                <div class="min-w-[140px] flex-1">
-                    <MudFileUpload T="IBrowserFile"
-                                   Accept=".png,.jpg,.jpeg,.webp"
-                                   MaximumFileCount="1"
-                                   FilesChanged="OnMobileFileUploadedAsync">
-                        <CustomContent Context="fileUpload">
-                            <MudButton Variant="Variant.Outlined"
-                                       Color="Color.Primary"
-                                       FullWidth="true"
-                                       StartIcon="@Icons.Material.Outlined.UploadFile"
-                                       OnClick="@fileUpload.OpenFilePickerAsync">
-                                @(Conversion.SourceBytes is null ? "Upload image" : "Replace image")
-                            </MudButton>
-                        </CustomContent>
-                    </MudFileUpload>
-                </div>
-
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Default"
-                           OnClick="() => Conversion.LoadSampleImageAsync()">
-                    Try a sample
-                </MudButton>
-            </div>
-
-            <div class="flex flex-col gap-1">
-                <div class="flex items-center justify-between text-[13px] text-[#f2efe9]">
-                    <span>@(StudioState.CurrentProjectMode == ProjectMode.Ascii ? "Detail (columns)" : "Detail (grid size)")</span>
-                    <span class="font-mono text-xs text-[#bdb8af]">
-                        @(StudioState.CurrentProjectMode == ProjectMode.Ascii
-                            ? $"{Conversion.AsciiWidth} cols"
-                            : $"{Conversion.PixelGridSize}×{Conversion.PixelGridSize}")
-                    </span>
-                </div>
-                @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
-                {
-                    <MudSlider T="int"
-                               Value="Conversion.AsciiWidth"
-                               ValueChanged="v => Conversion.SetAsciiWidth(v)"
-                               Min="16"
-                               Max="160"
-                               Step="4"
-                               Color="Color.Primary" />
-                }
-                else
-                {
-                    <MudSlider T="int"
-                               Value="Conversion.PixelGridSize"
-                               ValueChanged="v => Conversion.SetPixelGridSize(v)"
-                               Min="8"
-                               Max="128"
-                               Step="4"
-                               Color="Color.Primary" />
-                }
-            </div>
-        </div>
-
-        <StudioInspector MobileExpanded="_mobileMoreOptions" />
-    }
-
-    <div class="flex min-w-0 flex-1 flex-col gap-3 lg:overflow-hidden">
+    <div class="flex min-h-[420px] min-w-0 flex-1 flex-col gap-3 lg:overflow-hidden">
         <StudioStage />
-
-        @if (StudioState.ActiveWorkspaceMode == WorkspaceMode.Convert && HasActiveCanvas)
-        {
-            <div class="px-panel flex items-center gap-2 p-2.5 lg:hidden">
-                @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
-                {
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               FullWidth="true"
-                               StartIcon="@Icons.Material.Outlined.ContentCopy"
-                               OnClick="CopyMobileAsciiAsync">
-                        Copy ASCII
-                    </MudButton>
-                }
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Default"
-                           FullWidth="@(StudioState.CurrentProjectMode != ProjectMode.Ascii)"
-                           StartIcon="@Icons.Material.Outlined.IosShare"
-                           OnClick="OpenMobileExportAsync">
-                    Export
-                </MudButton>
-            </div>
-        }
-
     </div>
 </div>
 
 @code {
-    private const long MobileMaxUploadBytes = 5 * 1024 * 1024;
-
     [Parameter] public Guid? ProjectId { get; set; }
 
     private bool _checkedRecoveryDraft;
     private bool _shortcutsAttached;
-    private bool _mobileMoreOptions;
     private DotNetObjectReference<Studio>? _shortcutDotNetRef;
 
     private bool HasActiveCanvas =>
@@ -327,29 +230,14 @@
 
         Snackbar.Add(
             project.RemixedFromId.HasValue
-                ? $"Loaded remix \"{project.Title}\"."
+                ? $"Loaded copy \"{project.Title}\"."
                 : $"Loaded \"{project.Title}\".",
             Severity.Info);
     }
 
     private async Task StartNewProjectWithConfirmAsync()
     {
-        if (StudioState.HasUnsavedChanges)
-        {
-            var confirmed = await ShowConfirmAsync(
-                "Start a new project?",
-                "Are you sure you want to start a new project?",
-                "Any unsaved canvas edits will be discarded.",
-                "Start new",
-                isDestructive: true);
-
-            if (!confirmed)
-            {
-                return;
-            }
-        }
-
-        await AutosaveService.ClearDraftAsync();
+        await AutosaveService.FlushDraftAsync();
 
         if (ProjectId.HasValue)
         {
@@ -486,10 +374,10 @@
         }
 
         var confirmed = await ShowConfirmAsync(
-            $"Delete \"{StudioState.ProjectName}\"?",
-            "Are you sure you want to permanently delete this saved project?",
-            "The saved artwork will be removed. Any remixes will be preserved.",
-            "Delete project",
+            "Delete saved project?",
+            $"This will permanently delete '{StudioState.ProjectName}'. This can't be undone.",
+            "Any copies based on this project will be preserved.",
+            "Delete forever",
             isDestructive: true);
 
         if (!confirmed)
@@ -594,66 +482,10 @@
     private void SelectShortcutTool(StudioTool tool)
     {
         StudioState.SelectTool(tool);
-        if (!StudioState.QuickPaintEnabled)
+        if (!StudioState.TouchUpEnabled)
         {
-            StudioState.SetQuickPaintEnabled(true);
+            StudioState.SetTouchUpEnabled(true);
         }
-    }
-
-    private async Task OnMobileFileUploadedAsync(IBrowserFile? file)
-    {
-        if (file is null)
-        {
-            return;
-        }
-
-        if (file.Size > MobileMaxUploadBytes)
-        {
-            Snackbar.Add("Image exceeds the 5 MB upload limit.", Severity.Warning);
-            return;
-        }
-
-        try
-        {
-            await using var stream = file.OpenReadStream(MobileMaxUploadBytes);
-            using var ms = new MemoryStream();
-            await stream.CopyToAsync(ms);
-            await Conversion.LoadUploadedImageAsync(ms.ToArray(), file.Name);
-        }
-        catch (Exception ex)
-        {
-            Snackbar.Add($"Could not read uploaded image: {ex.Message}", Severity.Error);
-        }
-    }
-
-    private async Task CopyMobileAsciiAsync()
-    {
-        if (StudioState.CurrentAscii is null)
-        {
-            return;
-        }
-
-        try
-        {
-            var copied = await JS.InvokeAsync<bool>("pixciiDownload.copyText", StudioState.CurrentAscii.PlainText);
-            Snackbar.Add(
-                copied ? "Copied ASCII text to clipboard." : "Clipboard copy failed in this browser context.",
-                copied ? Severity.Success : Severity.Warning);
-        }
-        catch
-        {
-            Snackbar.Add("Clipboard copy failed in this browser context.", Severity.Warning);
-        }
-    }
-
-    private Task OpenMobileExportAsync()
-    {
-        return DialogService.ShowAsync<ExportDialog>("Export artwork", new DialogOptions
-        {
-            CloseOnEscapeKey = true,
-            MaxWidth = MaxWidth.Medium,
-            FullWidth = true
-        });
     }
 
     private async Task<bool> ShowConfirmAsync(

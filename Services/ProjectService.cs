@@ -207,6 +207,7 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         int page = 1,
         int pageSize = 24,
         ProjectMode? mode = null,
+        bool mostRemixed = false,
         CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -223,8 +224,12 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
             query = query.Where(p => p.Mode == mode.Value);
         }
 
-        return await query
-            .OrderByDescending(p => p.UpdatedAt)
+        var orderedQuery = mostRemixed
+            ? query.OrderByDescending(p => db.StudioProjects.Count(remix => remix.RemixedFromId == p.Id))
+                .ThenByDescending(p => p.UpdatedAt)
+            : query.OrderByDescending(p => p.UpdatedAt);
+
+        return await orderedQuery
             .Skip((safePage - 1) * safePageSize)
             .Take(safePageSize)
             .Include(p => p.RemixedFrom)
@@ -236,6 +241,7 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         int page = 1,
         int pageSize = 48,
         ProjectMode? mode = null,
+        bool mostRemixed = false,
         CancellationToken ct = default)
     {
         if (ownerId == Guid.Empty)
@@ -257,8 +263,12 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
             query = query.Where(p => p.Mode == mode.Value);
         }
 
-        return await query
-            .OrderByDescending(p => p.UpdatedAt)
+        var orderedQuery = mostRemixed
+            ? query.OrderByDescending(p => db.StudioProjects.Count(remix => remix.RemixedFromId == p.Id))
+                .ThenByDescending(p => p.UpdatedAt)
+            : query.OrderByDescending(p => p.UpdatedAt);
+
+        return await orderedQuery
             .Skip((safePage - 1) * safePageSize)
             .Take(safePageSize)
             .Include(p => p.RemixedFrom)
@@ -274,7 +284,7 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
     {
         if (newOwnerId == Guid.Empty)
         {
-            throw new UnauthorizedAccessException("Sign in to remix projects.");
+            throw new UnauthorizedAccessException("Sign in to edit a copy.");
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -286,14 +296,14 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
 
         if (!source.IsPublic && source.OwnerId != newOwnerId)
         {
-            throw new UnauthorizedAccessException("Cannot remix another user's private project.");
+            throw new UnauthorizedAccessException("You can't edit a copy of another user's private project.");
         }
 
         var now = DateTime.UtcNow;
         var fork = new StudioProject
         {
             OwnerId = newOwnerId,
-            Title = string.IsNullOrWhiteSpace(newTitle) ? $"{source.Title} (Remix)" : newTitle.Trim(),
+            Title = string.IsNullOrWhiteSpace(newTitle) ? $"{source.Title} (Copy)" : newTitle.Trim(),
             AuthorName = string.IsNullOrWhiteSpace(newAuthorName) ? "Anonymous" : newAuthorName.Trim(),
             Mode = source.Mode,
             Width = source.Width,

@@ -1,54 +1,69 @@
 @implements IDisposable
 @inject StudioStateService StudioState
+@inject StudioConversionService Conversion
 
-<aside class="@(StudioState.ToolRailExpanded ? "lg:w-[168px]" : "lg:w-[54px]") px-panel flex shrink-0 flex-row items-center justify-between gap-2 overflow-x-auto p-2 lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:overflow-x-visible select-none">
-    <div class="flex flex-row items-center gap-1.5 lg:flex-col lg:items-stretch">
+<aside class="px-panel flex w-full shrink-0 flex-row items-center gap-2 overflow-x-auto p-2 lg:h-full lg:w-[176px] lg:flex-col lg:items-stretch lg:overflow-x-visible select-none">
+    <div class="flex shrink-0 flex-row items-center gap-1 lg:flex-col lg:items-stretch">
         @foreach (var tool in _railTools)
         {
             var isSelected = StudioState.ActiveTool == tool.Tool;
             <MudTooltip Text="@tool.Tooltip" Placement="Placement.Right">
                 <button type="button"
+                        aria-label="@tool.Label"
+                        aria-pressed="@isSelected"
                         @onclick="() => SelectRailTool(tool.Tool)"
-                        class="@(isSelected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-transparent bg-transparent text-[#bdb8af] hover:border-[#3e3e3e] hover:bg-[#262626] hover:text-[#f2efe9]") @(StudioState.ToolRailExpanded ? "justify-start px-2.5" : "justify-center") px-btn flex h-9 min-w-[36px] items-center gap-2.5 border text-[13px] transition-colors duration-150 cursor-pointer">
+                        class="@(isSelected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-transparent bg-transparent text-[#bdb8af] hover:border-[#3e3e3e] hover:bg-[#262626] hover:text-[#f2efe9]") px-btn flex min-h-11 min-w-11 items-center gap-2 border px-2.5 text-[13px] transition-colors duration-150 cursor-pointer lg:w-full lg:justify-start">
                     <MudIcon Icon="@tool.Icon" Size="Size.Small" />
-                    @if (StudioState.ToolRailExpanded)
-                    {
-                        <span class="truncate">@tool.Label</span>
-                    }
+                    <span class="whitespace-nowrap">@tool.Label</span>
                 </button>
             </MudTooltip>
         }
     </div>
 
-    <hr class="hidden m-0 border-0 border-t border-[#2d2d2d] lg:block" />
+    <div class="hidden h-px bg-[#2d2d2d] lg:block"></div>
 
-    <div class="flex flex-row items-center gap-2 lg:flex-col lg:items-stretch">
-        <MudTooltip Text="@($"Ink color ({StudioState.PrimaryColor}) — click to pick")" Placement="Placement.Right">
-            <label class="px-well flex cursor-pointer items-center justify-center gap-2 p-1.5">
+    <section class="flex shrink-0 flex-row items-center gap-2 lg:flex-col lg:items-stretch">
+        <h3 class="m-0 hidden text-xs font-semibold uppercase tracking-wide text-[#bdb8af] lg:block">Colors</h3>
+        <MudTooltip Text="@($"Current color {StudioState.PrimaryColor}. Click to choose another.")" Placement="Placement.Right">
+            <label class="px-well flex min-h-11 cursor-pointer items-center justify-center gap-2 p-1.5 lg:w-full">
                 <input type="color"
                        value="@StudioState.PrimaryColor"
                        @oninput="OnPaintColorInput"
-                       class="h-6 w-6 shrink-0 cursor-pointer rounded-[2px] border border-[#3e3e3e] bg-transparent p-0" />
-                @if (StudioState.ToolRailExpanded)
-                {
-                    <span class="font-mono text-xs text-[#f2efe9]">@StudioState.PrimaryColor</span>
-                }
+                       aria-label="Choose current color"
+                       class="px-swatch shrink-0 cursor-pointer rounded-[4px] border border-[#3e3e3e] bg-transparent p-0" />
+                <span class="hidden font-mono text-xs text-[#f2efe9] lg:inline">@StudioState.PrimaryColor</span>
             </label>
         </MudTooltip>
 
+        @if (VisibleColors.Any())
+        {
+            <div class="grid grid-cols-6 gap-1 lg:grid-cols-4">
+                @foreach (var color in VisibleColors)
+                {
+                    var active = string.Equals(color, StudioState.PrimaryColor, StringComparison.OrdinalIgnoreCase);
+                    <MudTooltip Text="@($"Use color {color}")" Placement="Placement.Right">
+                        <button type="button"
+                                aria-label="@($"Use color {color}")"
+                                aria-pressed="@active"
+                                @onclick="() => SelectColor(color)"
+                                class="px-swatch @(active ? "border-[#e5a030] ring-2 ring-[#e5a030]" : "border-[#3e3e3e] hover:border-[#bdb8af]") rounded-[4px] border"
+                                style="@($"background-color:{color}")">
+                        </button>
+                    </MudTooltip>
+                }
+            </div>
+        }
+
         @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
         {
-            <MudTooltip Text="@($"Active glyph '{StudioState.ActiveAsciiGlyph}'")" Placement="Placement.Right">
-                <div class="px-well flex h-8 items-center justify-center gap-2 px-2 font-mono text-[13px] text-[#e5a030]">
+            <MudTooltip Text="@($"Brush character '{StudioState.ActiveAsciiGlyph}'")" Placement="Placement.Right">
+                <div class="px-well flex min-h-11 items-center justify-center gap-2 px-2 font-mono text-base text-[#e5a030] lg:w-full">
                     <span>@(StudioState.ActiveAsciiGlyph == ' ' ? "␣" : StudioState.ActiveAsciiGlyph.ToString())</span>
-                    @if (StudioState.ToolRailExpanded)
-                    {
-                        <span class="font-sans text-xs text-[#bdb8af]">Glyph</span>
-                    }
+                    <span class="hidden font-sans text-xs text-[#bdb8af] lg:inline">Character</span>
                 </div>
             </MudTooltip>
         }
-    </div>
+    </section>
 </aside>
 
 @code {
@@ -56,35 +71,40 @@
     [
         (StudioTool.Pencil, "Brush", "Brush tool (B)", Icons.Material.Outlined.Edit),
         (StudioTool.Eraser, "Eraser", "Eraser tool (E)", Icons.Material.Outlined.AutoFixOff),
-        (StudioTool.AsciiBrush, "ASCII brush", "ASCII character brush", Icons.Material.Outlined.TextFields),
-        (StudioTool.FillBucket, "Fill", "Flood fill bucket (G)", Icons.Material.Outlined.FormatColorFill),
-        (StudioTool.Eyedropper, "Picker", "Eyedropper color picker (I)", Icons.Material.Outlined.Colorize)
+        (StudioTool.AsciiBrush, "Text brush", "Text character brush", Icons.Material.Outlined.TextFields),
+        (StudioTool.FillBucket, "Fill", "Fill tool (G)", Icons.Material.Outlined.FormatColorFill),
+        (StudioTool.Eyedropper, "Color picker", "Color picker (I)", Icons.Material.Outlined.Colorize)
     ];
+
+    private IEnumerable<string> VisibleColors =>
+        StudioState.RecentColors
+            .Concat(Conversion.ActivePaletteColors)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(12);
 
     protected override void OnInitialized()
     {
         StudioState.OnChange += HandleStateChanged;
+        Conversion.OnChange += HandleStateChanged;
     }
 
-    private void SelectRailTool(StudioTool tool)
+    private void SelectRailTool(StudioTool tool) => StudioState.SelectTool(tool);
+
+    private void SelectColor(string color)
     {
-        StudioState.SelectTool(tool);
-        if (!StudioState.QuickPaintEnabled)
+        StudioState.SetPrimaryColor(color);
+        if (StudioState.ActiveTool == StudioTool.Eraser)
         {
-            StudioState.SetQuickPaintEnabled(true);
+            StudioState.SelectTool(StudioTool.Pencil);
         }
     }
 
-    private void OnPaintColorInput(ChangeEventArgs e)
+    private void OnPaintColorInput(ChangeEventArgs args)
     {
-        var hex = e.Value?.ToString();
-        if (!string.IsNullOrWhiteSpace(hex))
+        var color = args.Value?.ToString();
+        if (!string.IsNullOrWhiteSpace(color))
         {
-            StudioState.SetPrimaryColor(hex.ToUpperInvariant());
-            if (StudioState.ActiveTool == StudioTool.Eraser)
-            {
-                StudioState.SelectTool(StudioTool.Pencil);
-            }
+            SelectColor(color.ToUpperInvariant());
         }
     }
 
@@ -93,5 +113,6 @@
     public void Dispose()
     {
         StudioState.OnChange -= HandleStateChanged;
+        Conversion.OnChange -= HandleStateChanged;
     }
 }

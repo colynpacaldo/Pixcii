@@ -2,18 +2,15 @@
 @inject StudioStateService StudioState
 @inject StudioConversionService Conversion
 @inject UndoService UndoService
-@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 
 <section class="px-panel flex min-h-0 flex-1 flex-col overflow-hidden">
-    @* Stage Header Toolbar *@
     <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#2d2d2d] px-3 py-2.5 sm:px-4">
         <div class="flex items-center gap-3">
             <span class="text-sm font-semibold text-[#f2efe9]">
-                @(StudioState.CurrentProjectMode == ProjectMode.Ascii ? "ASCII stage" : "Pixel art stage")
+                @(StudioState.CurrentProjectMode == ProjectMode.Ascii ? "Text art" : "Pixel art")
             </span>
-
             @if (Conversion.IsConverting)
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
@@ -21,114 +18,99 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            @if (HasActiveCanvas && !StudioState.QuickPaintEnabled && !string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl))
+            @if (HasActiveCanvas && !string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl))
             {
-                <div class="px-well flex h-8 items-center gap-0.5 p-0.5 text-xs">
-                    @foreach (var mode in _compareModes)
-                    {
-                        var active = _viewMode == mode.Mode;
-                        <MudTooltip Text="@GetCompareModeTooltip(mode.Mode)">
-                            <button type="button"
-                                    @onclick="() => _viewMode = mode.Mode"
-                                    class="@(active ? "bg-[#262626] text-[#f2efe9]" : "text-[#bdb8af] hover:text-[#f2efe9]") px-control h-7 rounded-[4px] px-2 text-xs font-medium transition-colors duration-150 cursor-pointer">
-                                @mode.Label
-                            </button>
-                        </MudTooltip>
-                    }
-                </div>
-
-                <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
+                <label class="flex min-h-10 cursor-pointer items-center gap-2 rounded-[4px] border border-[#3e3e3e] px-3 text-xs text-[#f2efe9]">
+                    <input type="checkbox" checked="@_showOriginal" @onchange="OnShowOriginalChanged" />
+                    Show original
+                </label>
+                @if (_showOriginal)
+                {
+                    <button type="button"
+                            @onclick="() => _useCompareSlider = !_useCompareSlider"
+                            class="px-btn min-h-10 rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-3 text-xs text-[#f2efe9] hover:bg-[#2e2e2e]">
+                        @(_useCompareSlider ? "Show side by side" : "Compare with slider")
+                    </button>
+                }
             }
-
-            <MudTooltip Text="Show painting tools and edit individual cells">
-                <MudSwitch T="bool"
-                           Value="StudioState.QuickPaintEnabled"
-                           ValueChanged="OnQuickPaintToggled"
-                           Color="Color.Primary"
-                           Label="Edit canvas"
-                           Size="Size.Small" />
-            </MudTooltip>
-
-            <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
 
             @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
             {
-                <div class="px-well hidden h-8 items-center gap-1 px-2 text-xs sm:flex">
-                    <span class="text-[#bdb8af]">Font</span>
+                <div class="px-well hidden h-10 items-center gap-1 px-2 text-xs sm:flex">
+                    <span class="text-[#bdb8af]">Text size</span>
                     <MudTooltip Text="Decrease ASCII character size">
-                        <button type="button" @onclick="() => AdjustAsciiFont(-1)" class="px-control px-1.5 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
+                        <button type="button" @onclick="() => AdjustAsciiFont(-1)" class="px-control min-h-10 min-w-10 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
                     </MudTooltip>
                     <span class="w-9 text-center font-mono text-xs text-[#f2efe9]">@(_asciiFontSizePx)px</span>
                     <MudTooltip Text="Increase ASCII character size">
-                        <button type="button" @onclick="() => AdjustAsciiFont(1)" class="px-control px-1.5 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
-                    </MudTooltip>
-                </div>
-
-                <div class="hidden sm:block">
-                    <MudTooltip Text="Copy plain text ASCII to clipboard">
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Default"
-                                   Size="Size.Small"
-                                   StartIcon="@Icons.Material.Outlined.ContentCopy"
-                                   Disabled="@(StudioState.CurrentAscii is null)"
-                                   OnClick="CopyAsciiPlainTextAsync">
-                            Copy text
-                        </MudButton>
+                        <button type="button" @onclick="() => AdjustAsciiFont(1)" class="px-control min-h-10 min-w-10 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
                     </MudTooltip>
                 </div>
             }
             else
             {
-                <MudTooltip Text="Toggle pixel cell grid overlay">
-                    <MudSwitch T="bool"
-                               Value="StudioState.ShowGrid"
-                               ValueChanged="OnGridToggled"
-                               Color="Color.Primary"
-                               Label="Grid"
-                               Size="Size.Small" />
-                </MudTooltip>
+                <label class="flex min-h-10 items-center gap-2 text-xs text-[#bdb8af]">
+                    <input type="checkbox" checked="@StudioState.ShowGrid" @onchange="OnGridToggled" />
+                    Grid
+                </label>
             }
 
-            <div class="hidden h-4 w-px bg-[#2d2d2d] sm:block"></div>
-
-            <div class="px-well flex h-8 items-center gap-1 px-2 text-xs">
+            <div class="px-well flex h-10 items-center gap-1 px-2 text-xs">
                 <MudTooltip Text="Zoom out">
-                    <button type="button" @onclick="() => AdjustZoom(-15)" class="px-control px-1.5 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
+                    <button type="button" @onclick="() => AdjustZoom(-15)" class="px-control min-h-10 min-w-10 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">-</button>
                 </MudTooltip>
                 <MudTooltip Text="Reset zoom to 100%">
-                    <button type="button" @onclick="ResetZoom" class="px-control w-11 text-center font-mono text-xs text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">@(StudioState.ZoomPercent)%</button>
+                    <button type="button" @onclick="ResetZoom" class="px-control min-h-10 w-12 text-center font-mono text-xs text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">@(StudioState.ZoomPercent)%</button>
                 </MudTooltip>
                 <MudTooltip Text="Zoom in">
-                    <button type="button" @onclick="() => AdjustZoom(15)" class="px-control px-1.5 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
+                    <button type="button" @onclick="() => AdjustZoom(15)" class="px-control min-h-10 min-w-10 text-[#f2efe9] hover:text-[#e5a030] transition-colors duration-150 cursor-pointer">+</button>
                 </MudTooltip>
             </div>
+
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Default"
+                       StartIcon="@Icons.Material.Outlined.Undo"
+                       Disabled="@(!UndoService.CanUndo)"
+                       OnClick="UndoLastAction"
+                       Class="min-h-10">
+                Undo
+            </MudButton>
+            <MudButton Variant="Variant.Outlined"
+                       Color="Color.Default"
+                       StartIcon="@Icons.Material.Outlined.Redo"
+                       Disabled="@(!UndoService.CanRedo)"
+                       OnClick="RedoLastAction"
+                       Class="min-h-10">
+                Redo
+            </MudButton>
         </div>
     </div>
 
-    @* Canvas Edit Sub-Toolbar (Touch-up controls when Edit canvas is on) *@
-    @if (StudioState.QuickPaintEnabled)
+    @if (StudioState.TouchUpEnabled)
     {
         <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#2d2d2d] bg-[#212121] px-3 py-2 sm:px-4">
             <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="mr-1 text-xs font-medium text-[#bdb8af]">Touch up</span>
                 @if (StudioState.CurrentProjectMode == ProjectMode.Ascii)
                 {
-                    <label class="text-[#bdb8af]">Glyph</label>
                     <MudTooltip Text="Type any character to stamp with Brush">
                         <input type="text"
                                maxlength="1"
                                value="@StudioState.ActiveAsciiGlyph"
                                onfocus="this.select()"
                                @oninput="OnPaintGlyphInput"
-                               class="px-control h-8 w-8 rounded-[4px] border border-[#3e3e3e] bg-[#181818] text-center font-mono text-[13px] text-[#f2efe9] focus:outline-none" />
+                               aria-label="Text character for brush"
+                               class="px-control h-10 w-10 rounded-[4px] border border-[#3e3e3e] bg-[#181818] text-center font-mono text-[13px] text-[#f2efe9] focus:outline-none" />
                     </MudTooltip>
 
-                    <div class="hidden items-center gap-1 xl:flex">
+                    <div class="flex items-center gap-1">
                         @foreach (var g in _quickAsciiGlyphs)
                         {
                             var selected = StudioState.ActiveAsciiGlyph == g;
                             <button type="button"
                                     @onclick="() => SelectQuickGlyph(g)"
-                                    class="@(selected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#262626] text-[#f2efe9] hover:bg-[#2e2e2e]") px-control h-8 w-7 rounded-[4px] border font-mono text-[13px] transition-colors duration-150 cursor-pointer">
+                                    aria-label="@($"Use character {(g == ' ' ? "space" : g.ToString())}")"
+                                    class="@(selected ? "border-[#e5a030] bg-[#e5a030]/15 text-[#e5a030]" : "border-[#3e3e3e] bg-[#262626] text-[#f2efe9] hover:bg-[#2e2e2e]") px-control h-10 w-9 rounded-[4px] border font-mono text-[13px] transition-colors duration-150 cursor-pointer">
                                 @(g == ' ' ? "␣" : g.ToString())
                             </button>
                         }
@@ -136,48 +118,43 @@
                 }
                 else
                 {
-                    <span class="text-xs text-[#bdb8af]">Pick ink color or tool (B / E / G / I)</span>
+                    <span class="text-xs text-[#bdb8af]">Choose a color or tool, then click the picture.</span>
                 }
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-                <MudTooltip Text="Undo last canvas edit (Ctrl+Z)">
-                    <MudButton Variant="Variant.Outlined"
-                               Color="Color.Default"
-                               Size="Size.Small"
-                               StartIcon="@Icons.Material.Outlined.Undo"
-                               Disabled="@(!UndoService.CanUndo)"
-                               OnClick="UndoLastAction">
-                        Undo
-                    </MudButton>
-                </MudTooltip>
-
-                <MudTooltip Text="Redo last undone action (Ctrl+Y)">
-                    <MudButton Variant="Variant.Outlined"
-                               Color="Color.Default"
-                               Size="Size.Small"
-                               StartIcon="@Icons.Material.Outlined.Redo"
-                               Disabled="@(!UndoService.CanRedo)"
-                               OnClick="RedoLastAction">
-                        Redo
-                    </MudButton>
-                </MudTooltip>
-
-                <MudTooltip Text="Clear all cells on the active canvas">
+            @if (HasActiveCanvas)
+            {
+                <MudTooltip Text="Clear the picture. Use Undo to restore it.">
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Error"
-                               Size="Size.Small"
                                StartIcon="@Icons.Material.Outlined.DeleteSweep"
-                               Disabled="@(!HasActiveCanvas)"
-                               OnClick="ClearCanvasWithConfirmAsync">
-                        Clear canvas
+                               OnClick="ClearCanvas">
+                        Clear picture
                     </MudButton>
                 </MudTooltip>
-            </div>
+            }
         </div>
+
+        @if (_showTouchUpHint)
+        {
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2d2d2d] bg-[#e5a030]/10 px-4 py-3">
+                <div>
+                    <p class="m-0 text-sm font-semibold text-[#f2efe9]">A quick tip</p>
+                    <ol class="mb-0 mt-1 flex flex-wrap gap-x-5 gap-y-1 pl-4 text-xs text-[#bdb8af]">
+                        <li>Pick a brush</li>
+                        <li>Pick a color</li>
+                        <li>Click the picture</li>
+                    </ol>
+                </div>
+                <button type="button"
+                        class="px-btn min-h-10 rounded-[4px] border border-[#3e3e3e] px-3 text-xs text-[#f2efe9] hover:bg-[#262626]"
+                        @onclick="DismissTouchUpHint">
+                    Got it
+                </button>
+            </div>
+        }
     }
 
-    @* Viewport: Empty State, Compare Views, or HTML5 <canvas> *@
     <div class="pixcii-checkerboard flex min-h-[260px] flex-1 overflow-auto p-3 sm:p-4 lg:p-6">
         @if (HasActiveCanvas)
         {
@@ -189,9 +166,9 @@
                     ? "bg-[#141414] p-3 sm:p-4"
                     : "pixcii-checkerboard";
 
-            var effectiveView = StudioState.QuickPaintEnabled || string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl)
+            var effectiveView = StudioState.TouchUpEnabled || !_showOriginal || string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl)
                 ? StageViewMode.Result
-                : _viewMode;
+                : _useCompareSlider ? StageViewMode.Slider : StageViewMode.SideBySide;
 
             @if (effectiveView == StageViewMode.SideBySide)
             {
@@ -206,7 +183,7 @@
                     </div>
 
                     <div class="flex flex-col items-center gap-1.5">
-                        <span class="font-mono text-xs text-[#bdb8af]">@(isAscii ? "ASCII result" : "Pixel result")</span>
+                        <span class="font-mono text-xs text-[#bdb8af]">@(isAscii ? "Text art result" : "Pixel art result")</span>
                         <div class="@wrapperClass relative shrink-0 overflow-hidden rounded-[6px] border border-[#3e3e3e]">
                             <canvas @ref="_canvasRef" class="block touch-none select-none"></canvas>
                         </div>
@@ -256,40 +233,54 @@
         else
         {
             <div @ref="_emptyDropZoneRef"
-                 class="px-well m-auto flex max-w-md flex-col items-center gap-4 border-2 border-dashed border-[#3e3e3e] bg-[#181818]/90 px-6 py-8 text-center transition-colors duration-150 sm:px-10 sm:py-10">
-                <div class="flex h-12 w-12 items-center justify-center rounded-[8px] border border-[#3e3e3e] bg-[#222222] text-[#e5a030]">
-                    <MudIcon Icon="@Icons.Material.Outlined.AddPhotoAlternate" Size="Size.Medium" />
-                </div>
-
-                <div class="flex flex-col gap-1.5">
-                    <div class="text-base font-semibold text-[#f2efe9]">Drop an image here to convert</div>
-                    <p class="m-0 text-[13px] text-[#bdb8af]">
-                        Supports PNG, JPG, or WebP up to 5 MB. Paste with Ctrl+V or enter a URL in Source.
-                    </p>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-center gap-2.5">
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               StartIcon="@Icons.Material.Outlined.AutoAwesome"
-                               OnClick="TrySampleAsync">
-                        Try a sample
-                    </MudButton>
-
+                 class="m-auto flex w-full max-w-3xl flex-col gap-5">
+                <div class="px-well flex flex-col items-center gap-3 border-2 border-dashed border-[#3e3e3e] bg-[#181818]/90 px-6 py-7 text-center transition-colors duration-150 sm:px-10">
+                    <div class="flex h-12 w-12 items-center justify-center rounded-[8px] border border-[#3e3e3e] bg-[#222222] text-[#e5a030]">
+                        <MudIcon Icon="@Icons.Material.Outlined.AddPhotoAlternate" Size="Size.Medium" />
+                    </div>
+                    <div>
+                        <h2 class="m-0 text-base font-semibold text-[#f2efe9]">Choose a picture to get started</h2>
+                        <p class="mb-0 mt-1 text-[13px] text-[#bdb8af]">PNG, JPG, or WebP · up to 5 MB</p>
+                    </div>
                     <MudFileUpload T="IBrowserFile"
                                    Accept=".png,.jpg,.jpeg,.webp"
                                    MaximumFileCount="1"
                                    FilesChanged="OnEmptyUploadAsync">
                         <CustomContent Context="fileUpload">
-                            <MudButton Variant="Variant.Outlined"
-                                       Color="Color.Default"
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
                                        StartIcon="@Icons.Material.Outlined.UploadFile"
-                                       OnClick="@fileUpload.OpenFilePickerAsync">
-                                Upload image
+                                       OnClick="@fileUpload.OpenFilePickerAsync"
+                                       Class="min-h-11">
+                                Choose a picture
                             </MudButton>
                         </CustomContent>
                     </MudFileUpload>
                 </div>
+
+                <section class="px-panel p-4">
+                    <h3 class="mb-3 mt-0 text-sm font-semibold text-[#f2efe9]">Or try a sample</h3>
+                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        @foreach (var sample in _sampleOptions)
+                        {
+                            <button type="button"
+                                    @onclick="() => LoadSampleAsync(sample.Index)"
+                                    class="group flex-col overflow-hidden rounded-[6px] border border-[#3e3e3e] bg-[#212121] text-left hover:border-[#e5a030]">
+                                <img src="@sample.PreviewUrl"
+                                     alt=""
+                                     class="pixelated aspect-[4/3] w-full object-cover transition-transform group-hover:scale-[1.03]"
+                                     style="image-rendering: pixelated;" />
+                                <span class="block px-2.5 py-2 text-xs font-medium text-[#f2efe9]">@sample.Name</span>
+                            </button>
+                        }
+                    </div>
+                </section>
+
+                <button type="button"
+                        @onclick="StartBlankCanvasAsync"
+                        class="mx-auto min-h-10 rounded-[4px] px-3 text-sm text-[#e5a030] underline-offset-4 hover:underline">
+                    Start with a blank canvas
+                </button>
             </div>
         }
     </div>
@@ -297,40 +288,37 @@
 
 @code {
     private enum StageViewMode { SideBySide, Slider, Result }
+    private sealed record SampleOption(int Index, string Name, string PreviewUrl);
 
     private const long MaxUploadSizeBytes = 5 * 1024 * 1024;
+    private const string TouchUpHintStorageKey = "pixcii:touch-up-hint-dismissed:v1";
     private static readonly char[] _quickAsciiGlyphs = ['@', '#', '%', '*', '+', '=', '-', ':', '.', ' '];
-
-    private static readonly (StageViewMode Mode, string Label)[] _compareModes =
-    [
-        (StageViewMode.SideBySide, "Side-by-side"),
-        (StageViewMode.Slider, "Compare"),
-        (StageViewMode.Result, "Result")
-    ];
-
-    private static string GetCompareModeTooltip(StageViewMode mode) => mode switch
-    {
-        StageViewMode.SideBySide => "View original image beside the converted output",
-        StageViewMode.Slider => "Drag split slider to compare original and result",
-        StageViewMode.Result => "Show converted result only",
-        _ => string.Empty
-    };
+    private static readonly SampleOption[] _sampleOptions = Enumerable.Range(0, 6)
+        .Select(index => new SampleOption(
+            index,
+            new[] { "Synthwave", "Mountain sunset", "Flower", "Cat", "Ocean", "Apple" }[index],
+            $"data:image/png;base64,{Convert.ToBase64String(MediaConversionService.CreateSampleArtworkPng(72, index))}"))
+        .ToArray();
 
     private ElementReference _canvasRef;
     private ElementReference _emptyDropZoneRef;
     private DotNetObjectReference<StudioStage>? _dotNetRef;
     private int _asciiFontSizePx = 11;
     private int _compareSplitPercent = 50;
-    private StageViewMode _viewMode = StageViewMode.SideBySide;
+    private bool _showOriginal;
+    private bool _useCompareSlider;
+    private bool _touchUpHintPreferenceChecked;
+    private bool _showTouchUpHint;
     private StageViewMode? _lastRenderedViewMode;
     private long _lastSyncedRevision = -1;
     private bool _canvasMounted;
     private bool _emptyDropAttached;
+    private string? _lastSourcePreviewDataUrl;
 
     private StageViewMode GetEffectiveViewMode() =>
-        StudioState.QuickPaintEnabled || string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl)
+        StudioState.TouchUpEnabled || !_showOriginal || string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl)
             ? StageViewMode.Result
-            : _viewMode;
+            : _useCompareSlider ? StageViewMode.Slider : StageViewMode.SideBySide;
 
     private bool HasActiveCanvas =>
         (StudioState.CurrentProjectMode == ProjectMode.Ascii && StudioState.CurrentAscii is not null) ||
@@ -338,6 +326,7 @@
 
     protected override void OnInitialized()
     {
+        _lastSourcePreviewDataUrl = Conversion.SourcePreviewDataUrl;
         StudioState.OnChange += HandleStateChanged;
         Conversion.OnChange += HandleStateChanged;
         UndoService.OnChange += HandleStateChanged;
@@ -346,6 +335,18 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         _dotNetRef ??= DotNetObjectReference.Create(this);
+
+        if (StudioState.TouchUpEnabled && !_touchUpHintPreferenceChecked)
+        {
+            _touchUpHintPreferenceChecked = true;
+            var dismissed = await JS.InvokeAsync<string?>("pixciiStorage.getItem", TouchUpHintStorageKey);
+            if (dismissed is null)
+            {
+                _showTouchUpHint = true;
+                await JS.InvokeVoidAsync("pixciiStorage.setItem", TouchUpHintStorageKey, "shown");
+                StateHasChanged();
+            }
+        }
 
         if (!HasActiveCanvas)
         {
@@ -461,7 +462,28 @@
         }
     }
 
-    private Task TrySampleAsync() => Conversion.LoadSampleImageAsync();
+    private async Task LoadSampleAsync(int sampleIndex)
+    {
+        await Conversion.LoadSampleImageAsync(sampleIndex);
+        _showOriginal = false;
+        _useCompareSlider = false;
+    }
+
+    private async Task StartBlankCanvasAsync()
+    {
+        await Conversion.StartBlankCanvasAsync();
+        _showOriginal = false;
+        _useCompareSlider = false;
+    }
+
+    private void OnShowOriginalChanged(ChangeEventArgs args)
+    {
+        _showOriginal = bool.TryParse(args.Value?.ToString(), out var showOriginal) && showOriginal;
+        if (!_showOriginal)
+        {
+            _useCompareSlider = false;
+        }
+    }
 
     private async Task OnEmptyUploadAsync(IBrowserFile? file)
     {
@@ -513,7 +535,7 @@
                 showGrid = false,
                 fontSizePx = _asciiFontSizePx,
                 zoomPercent = StudioState.ZoomPercent,
-                editable = StudioState.QuickPaintEnabled,
+                editable = StudioState.TouchUpEnabled,
                 lightBackground = ascii.LightBackground,
                 tool = MapToolName(StudioState.ActiveTool),
                 primaryColor = StudioState.PrimaryColor,
@@ -536,7 +558,7 @@
                 showGrid = StudioState.ShowGrid,
                 fontSizePx = _asciiFontSizePx,
                 zoomPercent = StudioState.ZoomPercent,
-                editable = StudioState.QuickPaintEnabled,
+                editable = StudioState.TouchUpEnabled,
                 lightBackground = false,
                 tool = MapToolName(StudioState.ActiveTool),
                 primaryColor = StudioState.PrimaryColor,
@@ -598,59 +620,30 @@
     private void UndoLastAction() => StudioState.Undo();
     private void RedoLastAction() => StudioState.Redo();
 
-    private async Task ClearCanvasWithConfirmAsync()
+    private void ClearCanvas()
     {
         if (!HasActiveCanvas)
         {
             return;
         }
 
-        var parameters = new DialogParameters<ConfirmDialog>
+        StudioState.ClearActiveCanvas(Conversion.AsciiColorMode);
+        Snackbar.Add("Canvas cleared.", Severity.Info, options =>
         {
-            { x => x.Title, "Clear canvas?" },
-            { x => x.Message, "Are you sure you want to erase every cell on the current canvas?" },
-            { x => x.Detail, "You can restore the previous state using Undo." },
-            { x => x.ConfirmText, "Clear canvas" },
-            { x => x.IsDestructive, true }
-        };
-
-        var options = new DialogOptions
-        {
-            CloseOnEscapeKey = true,
-            MaxWidth = MaxWidth.ExtraSmall,
-            FullWidth = true
-        };
-
-        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Clear canvas?", parameters, options);
-        var result = await dialog.Result;
-        if (result is { Canceled: false, Data: true })
-        {
-            StudioState.ClearActiveCanvas(Conversion.AsciiColorMode);
-        }
+            options.Action = "Undo";
+            options.ActionColor = Color.Primary;
+            options.OnClick = _ =>
+            {
+                StudioState.Undo();
+                return Task.CompletedTask;
+            };
+        });
     }
 
-    private async Task CopyAsciiPlainTextAsync()
-    {
-        if (StudioState.CurrentAscii is not { } ascii)
-        {
-            return;
-        }
+    private void OnGridToggled(ChangeEventArgs args)
+        => StudioState.SetShowGrid(bool.TryParse(args.Value?.ToString(), out var showGrid) && showGrid);
 
-        try
-        {
-            var copied = await JS.InvokeAsync<bool>("pixciiDownload.copyText", ascii.PlainText);
-            Snackbar.Add(
-                copied ? "Copied text to clipboard." : "Clipboard copy failed in this browser context.",
-                copied ? Severity.Success : Severity.Warning);
-        }
-        catch
-        {
-            Snackbar.Add("Clipboard copy failed in this browser context.", Severity.Warning);
-        }
-    }
-
-    private void OnQuickPaintToggled(bool enabled) => StudioState.SetQuickPaintEnabled(enabled);
-    private void OnGridToggled(bool value) => StudioState.SetShowGrid(value);
+    private void DismissTouchUpHint() => _showTouchUpHint = false;
     private void AdjustAsciiFont(int delta) => _asciiFontSizePx = Math.Clamp(_asciiFontSizePx + delta, 6, 28);
     private void AdjustZoom(int delta) => StudioState.SetZoom(StudioState.ZoomPercent + delta);
     private void ResetZoom() => StudioState.SetZoom(100);
@@ -671,7 +664,17 @@
         StudioState.SetActiveGlyph(next);
     }
 
-    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+    private void HandleStateChanged()
+    {
+        if (!string.Equals(_lastSourcePreviewDataUrl, Conversion.SourcePreviewDataUrl, StringComparison.Ordinal))
+        {
+            _lastSourcePreviewDataUrl = Conversion.SourcePreviewDataUrl;
+            _showOriginal = false;
+            _useCompareSlider = false;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
 
     public async ValueTask DisposeAsync()
     {
