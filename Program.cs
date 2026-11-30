@@ -1,9 +1,12 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using MudBlazor.Services;
 using Pixcii.Components;
 using Pixcii.Data;
+using Pixcii.Data.Models;
 using Pixcii.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -69,7 +72,55 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
     await using var db = await dbFactory.CreateDbContextAsync();
-    await db.Database.MigrateAsync();
+    if (db.Database.IsNpgsql())
+    {
+        var tableCount = await db.Database
+            .SqlQueryRaw<int>("SELECT COUNT(*)::int AS \"Value\" FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'CustomPalettes'")
+            .FirstAsync();
+        if (tableCount == 0)
+        {
+            var creator = db.GetService<IRelationalDatabaseCreator>();
+            await creator.CreateTablesAsync();
+        }
+
+        if (!await db.CustomPalettes.AnyAsync())
+        {
+            db.CustomPalettes.AddRange(
+                new CustomPalette
+                {
+                    Id = Guid.Parse("11111111-1111-1111-1111-111111111101"),
+                    Name = "GameBoy 4-Color",
+                    HexColorsJson = """["#0F380F","#306230","#8BAC0F","#9BBC0F"]""",
+                    CreatedBy = "Pixcii Built-in"
+                },
+                new CustomPalette
+                {
+                    Id = Guid.Parse("11111111-1111-1111-1111-111111111102"),
+                    Name = "PICO-8",
+                    HexColorsJson = """["#000000","#1D2B53","#7E2553","#008751","#AB5236","#5F574F","#C2C3C7","#FFF1E8","#FF004D","#FFA300","#FFEC27","#00E436","#29ADFF","#83769C","#FF77A8","#FFCCAA"]""",
+                    CreatedBy = "Pixcii Built-in"
+                },
+                new CustomPalette
+                {
+                    Id = Guid.Parse("11111111-1111-1111-1111-111111111103"),
+                    Name = "NES Retro",
+                    HexColorsJson = """["#000000","#FCFCFC","#BCBCBC","#7C7C7C","#A40000","#F83800","#AC7C00","#F8B800","#005800","#00A800","#0078F8","#3CBCFC","#0000BC","#6844FC","#D800CC","#F878F8"]""",
+                    CreatedBy = "Pixcii Built-in"
+                },
+                new CustomPalette
+                {
+                    Id = Guid.Parse("11111111-1111-1111-1111-111111111104"),
+                    Name = "Matrix Terminal",
+                    HexColorsJson = """["#020B04","#06290F","#0D5E22","#16A34A","#22C55E","#4ADE80","#86EFAC","#DCFCE7"]""",
+                    CreatedBy = "Pixcii Built-in"
+                });
+            await db.SaveChangesAsync();
+        }
+    }
+    else
+    {
+        await db.Database.MigrateAsync();
+    }
 }
 
 // Configure the HTTP request pipeline.

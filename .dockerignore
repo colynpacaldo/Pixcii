@@ -1,0 +1,10 @@
+bin/
+obj/
+node_modules/
+.git/
+.vs/
+.vscode/
+*.env
+pixcii.db
+pixcii.db-wal
+pixcii.db-shm
