@@ -57,9 +57,51 @@
                 <section style="padding: 24px;" class="px-panel flex flex-col gap-5">
                     <div class="flex flex-wrap items-center justify-between gap-5">
                         <div class="flex items-center gap-5">
-                            <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-[10px] border border-[#3e3e3e] bg-[#262626] font-mono text-xl font-bold text-[#e5a030]">
-                                @GetInitial(DisplayNameValue)
-                            </div>
+                            @if (IsOwnPrivateProfile && _privateProfile is not null)
+                            {
+                                <MudFileUpload T="IBrowserFile"
+                                               Accept=".png,.jpg,.jpeg,.webp"
+                                               MaximumFileCount="1"
+                                               FilesChanged="OnAvatarSelectedAsync"
+                                               Class="m-0 p-0">
+                                    <CustomContent Context="fileUpload">
+                                        <button type="button"
+                                                disabled="@_isUploadingAvatar"
+                                                @onclick="fileUpload.OpenFilePickerAsync"
+                                                title="Click to change profile picture"
+                                                class="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[10px] border border-[#3e3e3e] bg-[#262626] font-mono text-xl font-bold text-[#e5a030] transition-colors hover:border-[#e5a030] disabled:opacity-60">
+                                            @if (!string.IsNullOrWhiteSpace(AvatarDataUrlValue))
+                                            {
+                                                <img src="@AvatarDataUrlValue"
+                                                     alt="@DisplayNameValue"
+                                                     class="h-full w-full object-cover" />
+                                            }
+                                            else
+                                            {
+                                                @GetInitial(DisplayNameValue)
+                                            }
+                                            <span class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity group-hover:opacity-100">
+                                                <MudIcon Icon="@Icons.Material.Outlined.PhotoCamera" Size="Size.Small" Class="text-[#f2efe9]" />
+                                            </span>
+                                        </button>
+                                    </CustomContent>
+                                </MudFileUpload>
+                            }
+                            else
+                            {
+                                <div class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[#3e3e3e] bg-[#262626] font-mono text-xl font-bold text-[#e5a030]">
+                                    @if (!string.IsNullOrWhiteSpace(AvatarDataUrlValue))
+                                    {
+                                        <img src="@AvatarDataUrlValue"
+                                             alt="@DisplayNameValue"
+                                             class="h-full w-full object-cover" />
+                                    }
+                                    else
+                                    {
+                                        @GetInitial(DisplayNameValue)
+                                    }
+                                </div>
+                            }
                             <div class="min-w-0 py-1">
                                 <h1 class="m-0 text-xl font-bold text-[#f2efe9]">@DisplayNameValue</h1>
                                 <div class="mt-1 flex flex-wrap items-center gap-4 text-xs text-[#bdb8af]">
@@ -348,6 +390,7 @@
     private bool _isLoading = true;
     private bool _isEditingProfile;
     private bool _isSavingProfile;
+    private bool _isUploadingAvatar;
     private bool _isSavingCredentials;
     private bool _isDeletingAccount;
     private string _editDisplayName = string.Empty;
@@ -376,13 +419,57 @@
     private string BioValue => IsOwnPrivateProfile
         ? (_privateProfile?.Bio ?? string.Empty)
         : (_publicProfile?.Bio ?? string.Empty);
+    private string? AvatarDataUrlValue => IsOwnPrivateProfile
+        ? _privateProfile?.AvatarDataUrl
+        : _publicProfile?.AvatarDataUrl;
     private DateTime CreatedAtValue => IsOwnPrivateProfile
         ? (_privateProfile?.CreatedAt ?? DateTime.UtcNow)
         : (_publicProfile?.CreatedAt ?? DateTime.UtcNow);
 
+    private const long MaxAvatarBytes = 5 * 1024 * 1024;
+
     protected override async Task OnParametersSetAsync()
     {
         await LoadProfileAsync();
+    }
+
+    private async Task OnAvatarSelectedAsync(IBrowserFile? file)
+    {
+        if (file is null || _privateProfile is null || _isUploadingAvatar)
+        {
+            return;
+        }
+
+        if (file.Size > MaxAvatarBytes)
+        {
+            Snackbar.Add("Profile image must be 5 MB or smaller.", Severity.Warning);
+            return;
+        }
+
+        _isUploadingAvatar = true;
+        try
+        {
+            await using var stream = file.OpenReadStream(MaxAvatarBytes);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            var (success, error, avatarUrl) = await AccountService.UpdateAvatarAsync(_privateProfile.Id, ms.ToArray());
+            if (!success || string.IsNullOrWhiteSpace(avatarUrl))
+            {
+                Snackbar.Add(error ?? "Could not update profile picture.", Severity.Error);
+                return;
+            }
+
+            _privateProfile = _privateProfile with { AvatarDataUrl = avatarUrl };
+            Snackbar.Add("Profile picture updated.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not read image: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isUploadingAvatar = false;
+        }
     }
 
     private async Task LoadProfileAsync()

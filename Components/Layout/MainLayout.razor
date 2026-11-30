@@ -3,6 +3,7 @@
 @inject StudioStateService StudioState
 @inject AutosaveService AutosaveService
 @inject UserSessionService UserSession
+@inject AccountService AccountService
 @inject NavigationManager Navigation
 @inject IDialogService DialogService
 @inject IJSRuntime JS
@@ -18,36 +19,6 @@
             <span class="flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#3e3e3e] bg-[#262626] font-mono text-sm font-bold text-[#e5a030] sm:h-10 sm:w-10 sm:text-base">P#</span>
             <span class="hidden text-xl font-bold tracking-tight text-[#f2efe9] sm:inline">Pixcii</span>
         </a>
-
-        @if (IsStudioRoute)
-        {
-            <span aria-hidden="true" class="mx-1 shrink-0 text-base font-light text-[#606060] sm:mx-5 sm:text-lg">|</span>
-            @if (_isRenaming)
-            {
-                <input type="text"
-                       aria-label="Project name"
-                       maxlength="80"
-                       autofocus
-                       value="@_projectNameDraft"
-                       @oninput="OnProjectNameInput"
-                       @onkeydown="OnProjectNameKeyDown"
-                       @onblur="CommitProjectName"
-                       class="h-10 min-w-0 max-w-[190px] rounded-[4px] border border-[#3e3e3e] bg-[#212121] px-2 text-sm text-[#f2efe9] focus:border-[#e5a030] focus:outline-none sm:max-w-[260px]" />
-            }
-            else
-            {
-                <button type="button"
-                        title="Click to rename this project"
-                        class="max-w-[88px] truncate rounded-[4px] px-1 py-2 text-left text-sm font-medium text-[#f2efe9] hover:bg-[#262626] sm:max-w-[240px] sm:px-2"
-                        @onclick="StartRenaming">
-                    @StudioState.ProjectName
-                    @if (StudioState.HasUnsavedChanges)
-                    {
-                        <span class="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#e5a030]" title="Unsaved changes"></span>
-                    }
-                </button>
-            }
-        }
 
         <MudSpacer />
 
@@ -106,7 +77,16 @@
                             aria-label="@_currentUser.DisplayName"
                             aria-expanded="@_userMenuOpen"
                             class="px-btn inline-flex h-10 max-w-[160px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-2.5 text-xs font-medium text-[#f2efe9] hover:border-[#505050] hover:bg-[#2e2e2e] sm:max-w-none">
-                        <MudIcon Icon="@Icons.Material.Outlined.Person" Size="Size.Small" Class="text-[#e5a030]" />
+                        @if (!string.IsNullOrWhiteSpace(_avatarDataUrl))
+                        {
+                            <img src="@_avatarDataUrl"
+                                 alt="@_currentUser.DisplayName"
+                                 class="h-5 w-5 shrink-0 rounded-[4px] object-cover" />
+                        }
+                        else
+                        {
+                            <MudIcon Icon="@Icons.Material.Outlined.Person" Size="Size.Small" Class="text-[#e5a030]" />
+                        }
                         <span class="hidden max-w-[96px] truncate sm:inline">@_currentUser.DisplayName</span>
                         <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" />
                     </button>
@@ -189,9 +169,8 @@
 
 @code {
     private AuthenticatedUser? _currentUser;
-    private bool _isRenaming;
+    private string? _avatarDataUrl;
     private bool _userMenuOpen;
-    private string _projectNameDraft = string.Empty;
 
     private void ToggleUserMenu() => _userMenuOpen = !_userMenuOpen;
     private void CloseUserMenu() => _userMenuOpen = false;
@@ -217,38 +196,18 @@
         AutosaveService.OnStatusChanged += HandleStateChanged;
         Navigation.LocationChanged += HandleLocationChanged;
         _currentUser = await UserSession.GetCurrentUserAsync();
+        await RefreshAvatarAsync();
     }
 
-    private void StartRenaming()
+    private async Task RefreshAvatarAsync()
     {
-        _projectNameDraft = StudioState.ProjectName;
-        _isRenaming = true;
-    }
-
-    private void OnProjectNameInput(ChangeEventArgs args)
-        => _projectNameDraft = args.Value?.ToString() ?? string.Empty;
-
-    private void OnProjectNameKeyDown(KeyboardEventArgs args)
-    {
-        if (args.Key == "Enter")
+        if (_currentUser is null)
         {
-            CommitProjectName();
-        }
-        else if (args.Key == "Escape")
-        {
-            _isRenaming = false;
-        }
-    }
-
-    private void CommitProjectName()
-    {
-        if (!_isRenaming)
-        {
+            _avatarDataUrl = null;
             return;
         }
 
-        StudioState.SetProjectName(_projectNameDraft);
-        _isRenaming = false;
+        _avatarDataUrl = (await AccountService.GetPrivateProfileAsync(_currentUser.Id))?.AvatarDataUrl;
     }
 
     private Task HandleNewProjectAsync() => StudioState.RequestNewProjectAsync();
@@ -282,8 +241,11 @@
         Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
     }
 
-    private void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
-        => InvokeAsync(StateHasChanged);
+    private async void HandleLocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        await RefreshAvatarAsync();
+        await InvokeAsync(StateHasChanged);
+    }
 
     private void HandleStateChanged() => InvokeAsync(StateHasChanged);
 

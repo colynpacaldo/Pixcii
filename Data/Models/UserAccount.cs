@@ -28,6 +28,8 @@ public class UserAccount
     [MaxLength(240)]
     public string Bio { get; set; } = string.Empty;
 
+    public string? AvatarDataUrl { get; set; }
+
     [Required]
     [MaxLength(512)]
     public string PasswordHash { get; set; } = string.Empty;

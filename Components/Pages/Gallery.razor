@@ -190,9 +190,15 @@
                                     {
                                         <a href="@($"/profile/{Uri.EscapeDataString(posterRouteKey)}")"
                                            style="color: #e5a030;"
-                                           class="truncate text-[#e5a030] hover:text-[#f0b24a] hover:underline"
+                                           class="inline-flex min-w-0 items-center gap-1.5 text-[#e5a030] hover:text-[#f0b24a] hover:underline"
                                            title="@($"View {project.AuthorName}'s public profile")">
-                                            by @project.AuthorName
+                                            @if (!string.IsNullOrWhiteSpace(project.Owner?.AvatarDataUrl))
+                                            {
+                                                <img src="@project.Owner.AvatarDataUrl"
+                                                     alt="@project.AuthorName"
+                                                     class="h-[18px] w-[18px] shrink-0 rounded-[4px] object-cover" />
+                                            }
+                                            <span class="truncate">by @project.AuthorName</span>
                                         </a>
                                     }
                                     else

@@ -8,9 +8,31 @@
 <section class="px-panel flex min-h-0 flex-1 flex-col overflow-hidden">
     <div class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#2d2d2d] px-4 py-3 sm:px-5">
         <div class="flex items-center gap-3">
-            <span class="text-sm font-semibold text-[#f2efe9]">
-                @(StudioState.CurrentProjectMode == ProjectMode.Ascii ? "Text art" : "Pixel art")
-            </span>
+            @if (_isRenamingProject)
+            {
+                <input type="text"
+                       aria-label="Project name"
+                       maxlength="80"
+                       autofocus
+                       value="@_projectNameDraft"
+                       @oninput="OnProjectNameInput"
+                       @onkeydown="OnProjectNameKeyDown"
+                       @onblur="CommitProjectName"
+                       class="h-8 min-w-0 max-w-[220px] rounded-[4px] border border-[#e5a030] bg-[#141414] px-2 text-sm font-semibold text-[#f2efe9] focus:outline-none sm:max-w-[300px]" />
+            }
+            else
+            {
+                <button type="button"
+                        title="Click to rename this project"
+                        class="inline-flex max-w-[220px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-transparent bg-transparent px-1.5 py-1 text-left text-sm font-semibold text-[#f2efe9] hover:border-[#3e3e3e] hover:bg-[#262626] sm:max-w-[300px]"
+                        @onclick="StartRenamingProject">
+                    <span class="truncate">@StudioState.ProjectName</span>
+                    @if (StudioState.HasUnsavedChanges)
+                    {
+                        <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[#e5a030]" title="Unsaved changes"></span>
+                    }
+                </button>
+            }
             @if (Conversion.IsConverting)
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" />
@@ -409,6 +431,8 @@
     private ElementReference _canvasRef;
     private ElementReference _emptyDropZoneRef;
     private DotNetObjectReference<StudioStage>? _dotNetRef;
+    private bool _isRenamingProject;
+    private string _projectNameDraft = string.Empty;
     private int _asciiFontSizePx = 11;
     private int _compareSplitPercent = 50;
     private CanvasEdge _selectedResizeEdge = CanvasEdge.Right;
@@ -423,6 +447,38 @@
     private bool _canvasMounted;
     private bool _emptyDropAttached;
     private string? _lastSourcePreviewDataUrl;
+
+    private void StartRenamingProject()
+    {
+        _projectNameDraft = StudioState.ProjectName;
+        _isRenamingProject = true;
+    }
+
+    private void OnProjectNameInput(ChangeEventArgs args)
+        => _projectNameDraft = args.Value?.ToString() ?? string.Empty;
+
+    private void OnProjectNameKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            CommitProjectName();
+        }
+        else if (args.Key == "Escape")
+        {
+            _isRenamingProject = false;
+        }
+    }
+
+    private void CommitProjectName()
+    {
+        if (!_isRenamingProject)
+        {
+            return;
+        }
+
+        StudioState.SetProjectName(_projectNameDraft);
+        _isRenamingProject = false;
+    }
 
     private StageViewMode GetEffectiveViewMode() =>
         StudioState.TouchUpEnabled || !_showOriginal || string.IsNullOrEmpty(Conversion.SourcePreviewDataUrl)

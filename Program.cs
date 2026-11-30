@@ -106,6 +106,11 @@ await using (var scope = app.Services.CreateAsyncScope())
             var creator = db.GetService<IRelationalDatabaseCreator>();
             await creator.CreateTablesAsync();
         }
+        else
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                """ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "AvatarDataUrl" text NULL;""");
+        }
 
         if (!await db.CustomPalettes.AnyAsync())
         {

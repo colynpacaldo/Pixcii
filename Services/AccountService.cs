@@ -6,11 +6,13 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Pixcii.Data;
 using Pixcii.Data.Models;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Processing;
 
 namespace Pixcii.Services;
 
-public sealed record PublicUserProfile(Guid Id, string Username, string DisplayName, string Bio, DateTime CreatedAt);
-public sealed record PrivateUserProfile(Guid Id, string Username, string DisplayName, string Email, string Bio, DateTime CreatedAt);
+public sealed record PublicUserProfile(Guid Id, string Username, string DisplayName, string Bio, DateTime CreatedAt, string? AvatarDataUrl = null);
+public sealed record PrivateUserProfile(Guid Id, string Username, string DisplayName, string Email, string Bio, DateTime CreatedAt, string? AvatarDataUrl = null);
 
 public sealed partial class AccountService(IDbContextFactory<AppDbContext> dbFactory)
 {
@@ -145,7 +147,7 @@ public sealed partial class AccountService(IDbContextFactory<AppDbContext> dbFac
         return await db.Users
             .AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new PrivateUserProfile(u.Id, u.Username, u.DisplayName, u.Email, u.Bio, u.CreatedAt))
+            .Select(u => new PrivateUserProfile(u.Id, u.Username, u.DisplayName, u.Email, u.Bio, u.CreatedAt, u.AvatarDataUrl))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -161,7 +163,7 @@ public sealed partial class AccountService(IDbContextFactory<AppDbContext> dbFac
         return await db.Users
             .AsNoTracking()
             .Where(u => u.NormalizedUsername == normalized)
-            .Select(u => new PublicUserProfile(u.Id, u.Username, u.DisplayName, u.Bio, u.CreatedAt))
+            .Select(u => new PublicUserProfile(u.Id, u.Username, u.DisplayName, u.Bio, u.CreatedAt, u.AvatarDataUrl))
             .FirstOrDefaultAsync(ct);
     }
 
@@ -199,7 +201,53 @@ public sealed partial class AccountService(IDbContextFactory<AppDbContext> dbFac
         user.Bio = trimmedBio;
         await db.SaveChangesAsync(ct);
 
-        return (true, null, new PrivateUserProfile(user.Id, user.Username, user.DisplayName, user.Email, user.Bio, user.CreatedAt));
+        return (true, null, new PrivateUserProfile(user.Id, user.Username, user.DisplayName, user.Email, user.Bio, user.CreatedAt, user.AvatarDataUrl));
+    }
+
+    public async Task<(bool Success, string? Error, string? AvatarDataUrl)> UpdateAvatarAsync(
+        Guid userId,
+        byte[] imageBytes,
+        CancellationToken ct = default)
+    {
+        if (userId == Guid.Empty)
+        {
+            return (false, "Sign in to update your profile picture.", null);
+        }
+
+        if (imageBytes is null || imageBytes.Length == 0)
+        {
+            return (false, "Please choose an image file.", null);
+        }
+
+        string dataUrl;
+        try
+        {
+            using var image = Image.Load(imageBytes);
+            image.Mutate(ctx => ctx.Resize(new ResizeOptions
+            {
+                Size = new Size(128, 128),
+                Mode = ResizeMode.Crop
+            }));
+
+            using var ms = new MemoryStream();
+            await image.SaveAsPngAsync(ms, ct);
+            dataUrl = $"data:image/png;base64,{Convert.ToBase64String(ms.ToArray())}";
+        }
+        catch (Exception)
+        {
+            return (false, "Could not read that image. Please choose a valid PNG, JPG, or WebP file.", null);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user is null)
+        {
+            return (false, "Account not found.", null);
+        }
+
+        user.AvatarDataUrl = dataUrl;
+        await db.SaveChangesAsync(ct);
+        return (true, null, dataUrl);
     }
 
     public async Task<(bool Success, string? Error, UserAccount? User)> UpdateAccountCredentialsAsync(
