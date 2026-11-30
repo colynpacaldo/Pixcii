@@ -25,6 +25,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 if (!builder.Environment.IsDevelopment())
 {
+    builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.Error);
     builder.Services.AddDataProtection()
         .SetApplicationName("Pixcii")
         .UseEphemeralDataProtectionProvider();
