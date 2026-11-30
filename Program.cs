@@ -152,9 +152,9 @@ else
     app.UseHttpsRedirection();
 }
 
+app.UseStaticFiles();
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 
-app.UseStaticFiles();
 app.UseAntiforgery();
 app.UseAuthentication();
 app.UseAuthorization();
