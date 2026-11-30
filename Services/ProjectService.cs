@@ -232,6 +232,46 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         return await orderedQuery
             .Skip((safePage - 1) * safePageSize)
             .Take(safePageSize)
+            .Include(p => p.Owner)
+            .Include(p => p.RemixedFrom)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<StudioProject>> GetPublicProjectsByOwnerAsync(
+        Guid ownerId,
+        CancellationToken ct = default)
+    {
+        if (ownerId == Guid.Empty)
+        {
+            return [];
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.StudioProjects
+            .AsNoTracking()
+            .Where(p => p.IsPublic && p.OwnerId == ownerId)
+            .OrderByDescending(p => p.UpdatedAt)
+            .Include(p => p.Owner)
+            .Include(p => p.RemixedFrom)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<StudioProject>> GetPublicProjectsByAuthorNameAsync(
+        string authorName,
+        CancellationToken ct = default)
+    {
+        var trimmed = authorName?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return [];
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.StudioProjects
+            .AsNoTracking()
+            .Where(p => p.IsPublic && p.AuthorName.ToLower() == trimmed.ToLower())
+            .OrderByDescending(p => p.UpdatedAt)
+            .Include(p => p.Owner)
             .Include(p => p.RemixedFrom)
             .ToListAsync(ct);
     }
@@ -271,6 +311,7 @@ public sealed class ProjectService(IDbContextFactory<AppDbContext> dbFactory)
         return await orderedQuery
             .Skip((safePage - 1) * safePageSize)
             .Take(safePageSize)
+            .Include(p => p.Owner)
             .Include(p => p.RemixedFrom)
             .ToListAsync(ct);
     }

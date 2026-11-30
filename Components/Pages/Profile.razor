@@ -1,0 +1,468 @@
+@page "/profile"
+@page "/profile/{Username}"
+@using System.Globalization
+@inject AccountService AccountService
+@inject ProjectService ProjectService
+@inject UserSessionService UserSession
+@inject NavigationManager Navigation
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Pixcii — @PageHeading</PageTitle>
+
+<div class="flex h-full w-full min-w-0 flex-col overflow-hidden bg-[#111111]">
+    <div class="pixcii-workspace min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-5 pb-10 pt-8 sm:px-8 sm:pb-12 sm:pt-10">
+        <div class="mx-auto flex w-full max-w-6xl flex-col gap-8">
+            @if (_isLoading)
+            {
+                <div class="px-panel animate-pulse p-6">
+                    <div class="h-6 w-48 rounded bg-[#262626]"></div>
+                    <div class="mt-3 h-4 w-72 rounded bg-[#212121]"></div>
+                </div>
+            }
+            else if (IsOwnPrivateProfile && _currentUser is null)
+            {
+                <div class="px-panel mx-auto mt-10 flex max-w-md flex-col items-center gap-3 p-6 text-center">
+                    <MudIcon Icon="@Icons.Material.Outlined.PersonOutline" Size="Size.Large" Class="text-[#e5a030]" />
+                    <h1 class="m-0 text-base font-semibold text-[#f2efe9]">Sign in to view your profile</h1>
+                    <p class="m-0 text-sm text-[#bdb8af]">
+                        See your account details, bio, and saved public artworks in one place.
+                    </p>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.Login"
+                               OnClick="OpenAuthDialogAsync">
+                        Sign in
+                    </MudButton>
+                </div>
+            }
+            else if (!IsOwnPrivateProfile && _publicProfile is null)
+            {
+                <div class="px-panel mx-auto mt-10 flex max-w-md flex-col items-center gap-3 p-6 text-center">
+                    <MudIcon Icon="@Icons.Material.Outlined.PersonOff" Size="Size.Large" Class="text-[#bdb8af]" />
+                    <h1 class="m-0 text-base font-semibold text-[#f2efe9]">Artist not found</h1>
+                    <p class="m-0 text-sm text-[#bdb8af]">
+                        No public profile exists for "@Username".
+                    </p>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Default"
+                               Href="/gallery">
+                        Back to Gallery
+                    </MudButton>
+                </div>
+            }
+            else
+            {
+                <section class="px-panel flex flex-col gap-5 p-6 sm:p-8">
+                    <div class="flex flex-wrap items-center justify-between gap-5">
+                        <div class="flex items-center gap-5">
+                            <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-[10px] border border-[#3e3e3e] bg-[#262626] font-mono text-xl font-bold text-[#e5a030]">
+                                @GetInitial(DisplayNameValue)
+                            </div>
+                            <div class="min-w-0 py-1">
+                                <h1 class="m-0 text-xl font-bold text-[#f2efe9]">@DisplayNameValue</h1>
+                                <div class="mt-1 flex flex-wrap items-center gap-4 text-xs text-[#bdb8af]">
+                                    <span class="font-mono text-[#e5a030]">@@@UsernameValue</span>
+                                    <span>Joined @CreatedAtValue.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</span>
+                                    <span>@_publicProjects.Count @(_publicProjects.Count == 1 ? "public image" : "public images")</span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(BioValue))
+                                {
+                                    <p class="mb-0 mt-3 max-w-2xl text-sm leading-relaxed text-[#f2efe9]">@BioValue</p>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if (IsOwnPrivateProfile && _privateProfile is not null)
+                            {
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Default"
+                                           Size="Size.Small"
+                                           StartIcon="@(_isEditingProfile ? Icons.Material.Outlined.Close : Icons.Material.Outlined.Edit)"
+                                           OnClick="ToggleEditProfile">
+                                    @(_isEditingProfile ? "Cancel" : "Edit profile")
+                                </MudButton>
+                            }
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Default"
+                                       Size="Size.Small"
+                                       StartIcon="@Icons.Material.Outlined.GridView"
+                                       Href="/gallery">
+                                Gallery
+                            </MudButton>
+                        </div>
+                    </div>
+
+                    @if (IsOwnPrivateProfile && _privateProfile is not null)
+                    {
+                        <div class="px-well grid grid-cols-1 gap-4 p-5 sm:grid-cols-3 sm:p-6">
+                            <div>
+                                <div class="text-[11px] uppercase tracking-wide text-[#8a857d]">Email (private)</div>
+                                <div class="mt-0.5 truncate text-sm text-[#f2efe9]">
+                                    @(string.IsNullOrWhiteSpace(_privateProfile.Email) ? "Not provided" : _privateProfile.Email)
+                                </div>
+                            </div>
+                            <div>
+                                <div class="text-[11px] uppercase tracking-wide text-[#8a857d]">Username</div>
+                                <div class="mt-0.5 truncate font-mono text-sm text-[#f2efe9]">@@@_privateProfile.Username</div>
+                            </div>
+                            <div>
+                                <div class="text-[11px] uppercase tracking-wide text-[#8a857d]">Public artworks</div>
+                                <div class="mt-0.5 font-mono text-sm text-[#f2efe9]">@_publicProjects.Count</div>
+                            </div>
+                        </div>
+
+                        @if (_isEditingProfile)
+                        {
+                            <div class="px-well flex flex-col gap-3 p-4">
+                                <div class="text-sm font-semibold text-[#f2efe9]">Edit profile</div>
+                                <MudTextField T="string"
+                                              @bind-Value="_editDisplayName"
+                                              Label="Display name"
+                                              Variant="Variant.Outlined"
+                                              Margin="Margin.Dense"
+                                              MaxLength="80" />
+                                <MudTextField T="string"
+                                              @bind-Value="_editBio"
+                                              Label="Public bio"
+                                              Variant="Variant.Outlined"
+                                              Margin="Margin.Dense"
+                                              Lines="2"
+                                              MaxLength="240"
+                                              HelperText="Shown on your public artist profile (up to 240 characters)" />
+                                <div class="flex justify-end gap-2">
+                                    <MudButton Variant="Variant.Text" OnClick="ToggleEditProfile">Cancel</MudButton>
+                                    <MudButton Variant="Variant.Filled"
+                                               Color="Color.Primary"
+                                               Disabled="_isSavingProfile"
+                                               OnClick="SaveProfileAsync">
+                                        @(_isSavingProfile ? "Saving..." : "Save changes")
+                                    </MudButton>
+                                </div>
+                            </div>
+                        }
+                    }
+                </section>
+
+                <section class="flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="m-0 text-base font-semibold text-[#f2efe9]">
+                            @(IsOwnPrivateProfile ? "Your saved public images" : $"Public images by {DisplayNameValue}")
+                        </h2>
+                        @if (IsOwnPrivateProfile)
+                        {
+                            <a href="/gallery?filter=Mine" class="text-xs text-[#e5a030] hover:underline">
+                                View all my projects (including private)
+                            </a>
+                        }
+                    </div>
+
+                    @if (_publicProjects.Count == 0)
+                    {
+                        <div class="px-panel flex flex-col items-center gap-3 p-8 text-center">
+                            <p class="m-0 text-sm text-[#bdb8af]">
+                                @(IsOwnPrivateProfile ? "You haven't published any public images yet." : "This artist hasn't published any public images yet.")
+                            </p>
+                            @if (IsOwnPrivateProfile)
+                            {
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           StartIcon="@Icons.Material.Outlined.AutoFixHigh"
+                                           Href="/studio">
+                                    Make art
+                                </MudButton>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="grid w-full min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                            @foreach (var project in _publicProjects)
+                            {
+                                <article @key="project.Id" class="px-panel flex min-w-0 flex-col overflow-hidden transition-colors duration-150 hover:border-[#3e3e3e]">
+                                    <div class="pixcii-checkerboard flex h-[200px] items-center justify-center overflow-hidden border-b border-[#2d2d2d] p-3">
+                                        @if (project.Mode == ProjectMode.PixelArt && GetCachedPixelPreviewUrl(project) is { } dataUrl)
+                                        {
+                                            <img src="@dataUrl"
+                                                 alt="@project.Title"
+                                                 class="pixelated max-h-full max-w-full object-contain"
+                                                 style="image-rendering: pixelated;" />
+                                        }
+                                        else if (project.Mode == ProjectMode.Ascii && GetCachedAsciiPreview(project) is { } ascii)
+                                        {
+                                            var scale = GetAsciiPreviewScale(ascii.Columns, ascii.Rows);
+                                            <div class="@(ascii.LightBackground ? "bg-[#F5F2EB]" : "bg-[#141414]") flex h-full w-full items-center justify-center overflow-hidden rounded-[6px] border border-[#2d2d2d]">
+                                                <pre class="m-0 font-mono leading-[1.1] whitespace-pre select-none"
+                                                     style="@($"font-size: 10px; transform: scale({scale.ToString("0.###", CultureInfo.InvariantCulture)}); transform-origin: center center;")">@((MarkupString)ascii.ColoredHtml)</pre>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="flex h-full w-full items-center justify-center overflow-hidden rounded-[6px] border border-[#2d2d2d] bg-[#141414] p-3">
+                                                <pre class="m-0 text-center font-mono text-xs leading-tight text-[#bdb8af] whitespace-pre select-none">@($"{project.Width}x{project.Height}")</pre>
+                                            </div>
+                                        }
+                                    </div>
+
+                                    <div class="flex flex-1 flex-col justify-between gap-3 p-4">
+                                        <div class="min-w-0">
+                                            <div class="flex items-start justify-between gap-2">
+                                                <div class="truncate text-base font-semibold text-[#f2efe9]" title="@project.Title">
+                                                    @project.Title
+                                                </div>
+                                                <span class="px-tag shrink-0 border border-[#3e3e3e] bg-[#262626] px-1.5 py-0.5 text-xs text-[#bdb8af]">
+                                                    @(project.Mode == ProjectMode.Ascii ? "Text art" : "Pixel art")
+                                                </span>
+                                            </div>
+                                            <div class="mt-1 flex items-center justify-between text-xs text-[#bdb8af]">
+                                                <span>@project.UpdatedAt.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</span>
+                                                <span class="font-mono">@project.Width&times;@project.Height</span>
+                                            </div>
+                                        </div>
+
+                                        <div class="flex items-center gap-2">
+                                            <button type="button"
+                                                    @onclick="() => OpenInStudio(project.Id)"
+                                                    class="px-btn flex flex-1 items-center justify-center gap-1.5 border border-[#3e3e3e] bg-[#262626] px-3 text-[13px] font-medium text-[#f2efe9] hover:border-[#505050] hover:bg-[#2e2e2e] cursor-pointer">
+                                                <MudIcon Icon="@Icons.Material.Outlined.OpenInNew" Size="Size.Small" />
+                                                <span>Open</span>
+                                            </button>
+                                            <button type="button"
+                                                    disabled="@(_forkingProjectId == project.Id)"
+                                                    @onclick="() => EditCopyInStudioAsync(project.Id)"
+                                                    class="px-btn flex flex-1 items-center justify-center gap-1.5 border border-[#3e3e3e] bg-[#262626] px-3 text-[13px] font-medium text-[#f2efe9] hover:border-[#e5a030] hover:bg-[#e5a030] hover:text-[#14110b] cursor-pointer">
+                                                <MudIcon Icon="@Icons.Material.Outlined.ForkRight" Size="Size.Small" />
+                                                <span>@(_forkingProjectId == project.Id ? "Copying..." : "Edit a copy")</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </article>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string? Username { get; set; }
+
+    private AuthenticatedUser? _currentUser;
+    private PrivateUserProfile? _privateProfile;
+    private PublicUserProfile? _publicProfile;
+    private IReadOnlyList<StudioProject> _publicProjects = [];
+    private readonly Dictionary<Guid, string?> _pixelPreviewCache = [];
+    private readonly Dictionary<Guid, AsciiResult?> _asciiPreviewCache = [];
+    private bool _isLoading = true;
+    private bool _isEditingProfile;
+    private bool _isSavingProfile;
+    private string _editDisplayName = string.Empty;
+    private string _editBio = string.Empty;
+    private Guid? _forkingProjectId;
+
+    private bool IsOwnPrivateProfile => string.IsNullOrWhiteSpace(Username);
+    private string PageHeading => IsOwnPrivateProfile
+        ? (_privateProfile?.DisplayName ?? "Profile")
+        : (_publicProfile?.DisplayName ?? Username ?? "Profile");
+    private string DisplayNameValue => IsOwnPrivateProfile
+        ? (_privateProfile?.DisplayName ?? string.Empty)
+        : (_publicProfile?.DisplayName ?? string.Empty);
+    private string UsernameValue => IsOwnPrivateProfile
+        ? (_privateProfile?.Username ?? string.Empty)
+        : (_publicProfile?.Username ?? string.Empty);
+    private string BioValue => IsOwnPrivateProfile
+        ? (_privateProfile?.Bio ?? string.Empty)
+        : (_publicProfile?.Bio ?? string.Empty);
+    private DateTime CreatedAtValue => IsOwnPrivateProfile
+        ? (_privateProfile?.CreatedAt ?? DateTime.UtcNow)
+        : (_publicProfile?.CreatedAt ?? DateTime.UtcNow);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadProfileAsync();
+    }
+
+    private async Task LoadProfileAsync()
+    {
+        _isLoading = true;
+        _privateProfile = null;
+        _publicProfile = null;
+        _publicProjects = [];
+        _pixelPreviewCache.Clear();
+        _asciiPreviewCache.Clear();
+        _isEditingProfile = false;
+
+        try
+        {
+            _currentUser = await UserSession.GetCurrentUserAsync();
+
+            if (IsOwnPrivateProfile)
+            {
+                if (_currentUser is not null)
+                {
+                    _privateProfile = await AccountService.GetPrivateProfileAsync(_currentUser.Id);
+                    if (_privateProfile is not null)
+                    {
+                        _publicProjects = await ProjectService.GetPublicProjectsByOwnerAsync(_privateProfile.Id);
+                        _editDisplayName = _privateProfile.DisplayName;
+                        _editBio = _privateProfile.Bio;
+                    }
+                }
+            }
+            else
+            {
+                _publicProfile = await AccountService.GetPublicProfileByUsernameAsync(Username!);
+                if (_publicProfile is not null)
+                {
+                    _publicProjects = await ProjectService.GetPublicProjectsByOwnerAsync(_publicProfile.Id);
+                }
+                else
+                {
+                    var legacyProjects = await ProjectService.GetPublicProjectsByAuthorNameAsync(Username!);
+                    if (legacyProjects.Count > 0)
+                    {
+                        var first = legacyProjects[0];
+                        _publicProfile = new PublicUserProfile(
+                            Guid.Empty,
+                            Username!,
+                            first.AuthorName,
+                            string.Empty,
+                            legacyProjects.Min(p => p.CreatedAt));
+                        _publicProjects = legacyProjects;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void ToggleEditProfile()
+    {
+        if (_privateProfile is null) return;
+        _isEditingProfile = !_isEditingProfile;
+        if (_isEditingProfile)
+        {
+            _editDisplayName = _privateProfile.DisplayName;
+            _editBio = _privateProfile.Bio;
+        }
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        if (_currentUser is null || _isSavingProfile) return;
+        _isSavingProfile = true;
+
+        try
+        {
+            var (success, error, updated) = await AccountService.UpdateProfileAsync(
+                _currentUser.Id,
+                _editDisplayName,
+                _editBio);
+
+            if (!success || updated is null)
+            {
+                Snackbar.Add(error ?? "Failed to update profile.", Severity.Error);
+                return;
+            }
+
+            _privateProfile = updated;
+            _isEditingProfile = false;
+            Snackbar.Add("Profile updated.", Severity.Success);
+        }
+        finally
+        {
+            _isSavingProfile = false;
+        }
+    }
+
+    private async Task OpenAuthDialogAsync()
+    {
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            FullWidth = true
+        };
+        await DialogService.ShowAsync<AuthDialog>("Account", options);
+    }
+
+    private void OpenInStudio(Guid projectId) => Navigation.NavigateTo($"/studio/{projectId}");
+
+    private async Task EditCopyInStudioAsync(Guid projectId)
+    {
+        if (_currentUser is null)
+        {
+            Snackbar.Add("Sign in to create your own editable copy.", Severity.Info);
+            await OpenAuthDialogAsync();
+            return;
+        }
+
+        _forkingProjectId = projectId;
+        try
+        {
+            var copy = await ProjectService.ForkProjectAsync(projectId, _currentUser.Id, _currentUser.DisplayName);
+            Snackbar.Add("Created your editable copy.", Severity.Success);
+            Navigation.NavigateTo($"/studio/{copy.Id}");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Failed to create copy: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _forkingProjectId = null;
+        }
+    }
+
+    private string? GetCachedPixelPreviewUrl(StudioProject project)
+    {
+        if (_pixelPreviewCache.TryGetValue(project.Id, out var cached))
+        {
+            return cached;
+        }
+
+        var url = TryBuildPixelPreviewUrl(project);
+        _pixelPreviewCache[project.Id] = url;
+        return url;
+    }
+
+    private AsciiResult? GetCachedAsciiPreview(StudioProject project)
+    {
+        if (_asciiPreviewCache.TryGetValue(project.Id, out var cached))
+        {
+            return cached;
+        }
+
+        var parsed = CanvasSerialization.DeserializeAscii(
+            project.AsciiContent,
+            MediaConversionService.BuildAsciiTextAndHtml);
+        _asciiPreviewCache[project.Id] = parsed;
+        return parsed;
+    }
+
+    private static string? TryBuildPixelPreviewUrl(StudioProject project)
+    {
+        var grid = CanvasSerialization.DeserializePixelGrid(project.AsciiContent);
+        return grid is not null
+            ? MediaConversionService.RenderHexGridToBase64Png(grid)
+            : project.PixelDataBase64;
+    }
+
+    private static double GetAsciiPreviewScale(int columns, int rows)
+    {
+        var contentWidth = Math.Max(1, columns) * 6.2;
+        var contentHeight = Math.Max(1, rows) * 11.0;
+        var scaleX = 240.0 / contentWidth;
+        var scaleY = 165.0 / contentHeight;
+        return Math.Clamp(Math.Min(scaleX, scaleY), 0.25, 1.4);
+    }
+
+    private static string GetInitial(string name)
+        => string.IsNullOrWhiteSpace(name) ? "?" : name.Trim()[0].ToString().ToUpperInvariant();
+}

@@ -16,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<UserAccount>(entity =>
         {
             entity.HasIndex(u => u.NormalizedUsername).IsUnique();
+            entity.HasIndex(u => u.NormalizedEmail);
         });
 
         modelBuilder.Entity<StudioProject>(entity =>

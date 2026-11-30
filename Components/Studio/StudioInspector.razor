@@ -606,15 +606,22 @@
     {
         StudioState.OnChange -= HandleStateChanged;
         Conversion.OnChange -= HandleConversionChanged;
-        try
+
+        if (_dotNetRef is not null)
         {
-            await JS.InvokeVoidAsync("pixciiWorkspaceResize.cancel");
-        }
-        catch (JSDisconnectedException)
-        {
-        }
-        catch (TaskCanceledException)
-        {
+            try
+            {
+                await JS.InvokeVoidAsync("pixciiWorkspaceResize.cancel");
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+            catch (TaskCanceledException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
         }
 
         if (_inputAttached)
@@ -627,6 +634,9 @@
             {
             }
             catch (TaskCanceledException)
+            {
+            }
+            catch (InvalidOperationException)
             {
             }
         }

@@ -95,6 +95,7 @@ app.MapPost("/auth/register", async (
     var (success, error, user) = await accountService.RegisterAsync(
         request.Username,
         request.DisplayName,
+        request.Email,
         request.Password,
         ct);
 
@@ -149,5 +150,5 @@ app.MapRazorComponents<App>()
 
 app.Run();
 
-internal sealed record RegisterRequest(string Username, string DisplayName, string Password);
+internal sealed record RegisterRequest(string Username, string DisplayName, string Email, string Password);
 internal sealed record LoginRequest(string Username, string Password);

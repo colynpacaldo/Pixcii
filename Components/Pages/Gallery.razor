@@ -178,7 +178,22 @@
                                 </div>
 
                                 <div class="mt-1.5 flex items-center justify-between gap-2 text-xs text-[#bdb8af]">
-                                    <span class="truncate">by @project.AuthorName</span>
+                                    @{
+                                        var posterRouteKey = project.Owner?.Username ?? project.AuthorName;
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(posterRouteKey))
+                                    {
+                                        <a href="@($"/profile/{Uri.EscapeDataString(posterRouteKey)}")"
+                                           style="color: #e5a030;"
+                                           class="truncate text-[#e5a030] hover:text-[#f0b24a] hover:underline"
+                                           title="@($"View {project.AuthorName}'s public profile")">
+                                            by @project.AuthorName
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="truncate">by @project.AuthorName</span>
+                                    }
                                     <span class="shrink-0 font-mono text-xs">@project.Width&times;@project.Height</span>
                                 </div>
                                 @if (project.RemixedFromId.HasValue)

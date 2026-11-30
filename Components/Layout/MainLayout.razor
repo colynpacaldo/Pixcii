@@ -19,7 +19,7 @@
             <span class="hidden text-xl font-bold tracking-tight text-[#f2efe9] sm:inline">Pixcii</span>
         </a>
 
-        @if (!IsGalleryRoute)
+        @if (IsStudioRoute)
         {
             <span aria-hidden="true" class="mx-3 shrink-0 text-lg font-light text-[#606060] sm:mx-5">|</span>
             @if (_isRenaming)
@@ -52,7 +52,7 @@
         <MudSpacer />
 
         <div class="flex items-center gap-2 sm:gap-3">
-            @if (!IsGalleryRoute)
+            @if (IsStudioRoute)
             {
                 <MudButton Variant="Variant.Outlined"
                            Color="Color.Default"
@@ -100,28 +100,47 @@
 
             @if (_currentUser is not null)
             {
-                <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                    <ActivatorContent>
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Default"
-                                   Size="Size.Small"
-                                   StartIcon="@Icons.Material.Outlined.Person"
-                                   EndIcon="@Icons.Material.Filled.ArrowDropDown"
-                                   aria-label="@_currentUser.DisplayName"
-                                   Class="max-w-[136px] px-2 sm:max-w-none">
-                            <span class="hidden max-w-[76px] truncate sm:inline">@_currentUser.DisplayName</span>
-                        </MudButton>
-                    </ActivatorContent>
-                    <ChildContent>
-                        <MudMenuItem Icon="@Icons.Material.Outlined.Folder" Href="/gallery?filter=Mine">
-                            My projects
-                        </MudMenuItem>
-                        <MudDivider />
-                        <MudMenuItem Icon="@Icons.Material.Outlined.Logout" OnClick="SignOutAsync">
-                            Sign out
-                        </MudMenuItem>
-                    </ChildContent>
-                </MudMenu>
+                <div class="relative">
+                    <button type="button"
+                            @onclick="ToggleUserMenu"
+                            aria-label="@_currentUser.DisplayName"
+                            aria-expanded="@_userMenuOpen"
+                            class="px-btn inline-flex h-10 max-w-[160px] cursor-pointer items-center gap-1.5 rounded-[4px] border border-[#3e3e3e] bg-[#262626] px-2.5 text-xs font-medium text-[#f2efe9] hover:border-[#505050] hover:bg-[#2e2e2e] sm:max-w-none">
+                        <MudIcon Icon="@Icons.Material.Outlined.Person" Size="Size.Small" Class="text-[#e5a030]" />
+                        <span class="hidden max-w-[96px] truncate sm:inline">@_currentUser.DisplayName</span>
+                        <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Size="Size.Small" />
+                    </button>
+
+                    @if (_userMenuOpen)
+                    {
+                        <button type="button"
+                                tabindex="-1"
+                                aria-label="Close account menu"
+                                class="fixed inset-0 z-[1200] cursor-default bg-transparent"
+                                @onclick="CloseUserMenu"></button>
+                        <div class="absolute right-0 top-11 z-[1201] flex w-44 flex-col overflow-hidden rounded-[6px] border border-[#3e3e3e] bg-[#1b1b1b] py-1 shadow-xl">
+                            <a href="/profile"
+                               @onclick="CloseUserMenu"
+                               class="flex items-center gap-2.5 px-3 py-2 text-xs text-[#f2efe9] no-underline hover:bg-[#262626]">
+                                <MudIcon Icon="@Icons.Material.Outlined.Person" Size="Size.Small" Class="text-[#e5a030]" />
+                                <span>Profile</span>
+                            </a>
+                            <a href="/gallery?filter=Mine"
+                               @onclick="CloseUserMenu"
+                               class="flex items-center gap-2.5 px-3 py-2 text-xs text-[#f2efe9] no-underline hover:bg-[#262626]">
+                                <MudIcon Icon="@Icons.Material.Outlined.Folder" Size="Size.Small" Class="text-[#bdb8af]" />
+                                <span>My projects</span>
+                            </a>
+                            <div class="my-1 h-px bg-[#2d2d2d]"></div>
+                            <button type="button"
+                                    @onclick="SignOutAsync"
+                                    class="flex w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left text-xs text-[#e07a72] hover:bg-[#262626]">
+                                <MudIcon Icon="@Icons.Material.Outlined.Logout" Size="Size.Small" />
+                                <span>Sign out</span>
+                            </button>
+                        </div>
+                    }
+                </div>
             }
             else
             {
@@ -143,7 +162,7 @@
             @Body
         </div>
 
-        @if (!IsGalleryRoute)
+        @if (IsStudioRoute)
         {
             var sizeUnit = StudioState.CurrentProjectMode == ProjectMode.Ascii ? "chars" : "px";
             <footer class="hidden h-7 shrink-0 items-center justify-between border-t border-[#2d2d2d] bg-[#1b1b1b] px-4 text-xs text-[#bdb8af] sm:flex">
@@ -171,11 +190,21 @@
 @code {
     private AuthenticatedUser? _currentUser;
     private bool _isRenaming;
+    private bool _userMenuOpen;
     private string _projectNameDraft = string.Empty;
+
+    private void ToggleUserMenu() => _userMenuOpen = !_userMenuOpen;
+    private void CloseUserMenu() => _userMenuOpen = false;
 
     private bool IsGalleryRoute =>
         Navigation.ToBaseRelativePath(Navigation.Uri)
             .StartsWith("gallery", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsProfileRoute =>
+        Navigation.ToBaseRelativePath(Navigation.Uri)
+            .StartsWith("profile", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsStudioRoute => !IsGalleryRoute && !IsProfileRoute;
 
     private bool IsLoadedProjectOwnedByCurrentUser =>
         StudioState.LoadedProjectId.HasValue &&

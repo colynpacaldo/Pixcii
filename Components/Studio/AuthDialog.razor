@@ -71,13 +71,24 @@
                                   Placeholder="How your name appears on saved art" />
 
                     <MudTextField T="string"
+                                  @bind-Value="_regEmail"
+                                  Label="Email"
+                                  InputType="InputType.Email"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  Immediate="true"
+                                  MaxLength="254"
+                                  Placeholder="you@example.com"
+                                  HelperText="Valid email address" />
+
+                    <MudTextField T="string"
                                   @bind-Value="_regPassword"
                                   Label="Password"
                                   InputType="InputType.Password"
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense"
                                   Immediate="true"
-                                  HelperText="At least 6 characters" />
+                                  HelperText="At least 8 characters, including a letter and a number" />
 
                     <MudTextField T="string"
                                   @bind-Value="_regConfirmPassword"
@@ -107,7 +118,7 @@
         {
             <MudButton Variant="Variant.Filled"
                        Color="Color.Primary"
-                       Disabled="@(_isSubmitting || string.IsNullOrWhiteSpace(_regUsername) || string.IsNullOrEmpty(_regPassword) || string.IsNullOrEmpty(_regConfirmPassword))"
+                       Disabled="@(_isSubmitting || string.IsNullOrWhiteSpace(_regUsername) || string.IsNullOrWhiteSpace(_regEmail) || string.IsNullOrEmpty(_regPassword) || string.IsNullOrEmpty(_regConfirmPassword))"
                        OnClick="SubmitRegisterAsync">
                 @(_isSubmitting ? "Creating..." : "Create account")
             </MudButton>
@@ -132,6 +143,7 @@
 
     private string _regUsername = string.Empty;
     private string _regDisplayName = string.Empty;
+    private string _regEmail = string.Empty;
     private string _regPassword = string.Empty;
     private string _regConfirmPassword = string.Empty;
 
@@ -203,6 +215,7 @@
             {
                 username = _regUsername.Trim(),
                 displayName = _regDisplayName.Trim(),
+                email = _regEmail.Trim(),
                 password = _regPassword
             });
 
