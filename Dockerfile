@@ -16,6 +16,12 @@ RUN dotnet restore
 
 COPY . .
 RUN dotnet publish -c Release -o /app/publish --no-restore \
+    && if [ ! -f /app/publish/wwwroot/_framework/blazor.web.js ]; then \
+         mkdir -p /app/publish/wwwroot/_framework && \
+         BLAZOR_JS=$(find /usr/share/dotnet /root/.nuget -name "blazor.web.js" 2>/dev/null | head -n 1) && \
+         test -n "$BLAZOR_JS" && \
+         cp "$BLAZOR_JS" /app/publish/wwwroot/_framework/blazor.web.js; \
+       fi \
     && test -f /app/publish/wwwroot/_framework/blazor.web.js
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
