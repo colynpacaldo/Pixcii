@@ -54,7 +54,11 @@ window.pixciiCanvas = (() => {
         const { state } = inst;
         const dpr = window.devicePixelRatio || 1;
         const zoom = state.zoomPercent / 100.0;
-        const baseWidth = 448;
+        const stageEl = inst.canvas.closest(".pixcii-checkerboard");
+        const availableWidth = stageEl && stageEl.clientWidth > 0
+            ? Math.max(200, stageEl.clientWidth - 32)
+            : 448;
+        const baseWidth = Math.min(448, availableWidth);
 
         if (state.mode === "pixel") {
             const cssWidth = Math.max(1, Math.round(baseWidth * zoom));
@@ -519,9 +523,12 @@ window.pixciiCanvas = (() => {
                     lastCell: null,
                     hoverCell: null,
                     geometry: null,
-                    cleanup: null
+                    cleanup: null,
+                    onWindowResize: null
                 };
                 instances.set(canvasEl, inst);
+                inst.onWindowResize = () => render(inst);
+                window.addEventListener("resize", inst.onWindowResize);
                 attachEvents(inst);
             } else if (dotNetRef) {
                 inst.dotNetRef = dotNetRef;
@@ -536,6 +543,9 @@ window.pixciiCanvas = (() => {
             const inst = instances.get(canvasEl);
             if (!inst) return;
             inst.cleanup?.();
+            if (inst.onWindowResize) {
+                window.removeEventListener("resize", inst.onWindowResize);
+            }
             instances.delete(canvasEl);
         },
 

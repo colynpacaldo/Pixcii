@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="#262626" stroke="#3e3e3e" stroke-width="4" />
+  <text x="32" y="42"
+        text-anchor="middle"
+        font-family="JetBrains Mono, Consolas, ui-monospace, monospace"
+        font-size="28"
+        font-weight="700"
+        fill="#e5a030">P#</text>
+</svg>

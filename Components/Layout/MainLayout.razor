@@ -13,15 +13,15 @@
 <MudSnackbarProvider />
 
 <MudLayout Class="min-h-screen w-full overflow-x-hidden bg-[#111111] lg:h-screen lg:overflow-hidden">
-    <MudAppBar Elevation="0" Class="gap-2 px-2 sm:gap-4 sm:px-5">
-        <a href="/studio" aria-label="Pixcii home" class="flex shrink-0 items-center gap-3 no-underline">
-            <span class="flex h-10 w-10 items-center justify-center rounded-[6px] border border-[#3e3e3e] bg-[#262626] font-mono text-base font-bold text-[#e5a030]">P#</span>
+    <MudAppBar Elevation="0" Class="gap-1.5 px-2 sm:gap-4 sm:px-5">
+        <a href="/studio" aria-label="Pixcii home" class="flex shrink-0 items-center gap-2 no-underline sm:gap-3">
+            <span class="flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#3e3e3e] bg-[#262626] font-mono text-sm font-bold text-[#e5a030] sm:h-10 sm:w-10 sm:text-base">P#</span>
             <span class="hidden text-xl font-bold tracking-tight text-[#f2efe9] sm:inline">Pixcii</span>
         </a>
 
         @if (IsStudioRoute)
         {
-            <span aria-hidden="true" class="mx-3 shrink-0 text-lg font-light text-[#606060] sm:mx-5">|</span>
+            <span aria-hidden="true" class="mx-1 shrink-0 text-base font-light text-[#606060] sm:mx-5 sm:text-lg">|</span>
             @if (_isRenaming)
             {
                 <input type="text"
@@ -51,7 +51,7 @@
 
         <MudSpacer />
 
-        <div class="flex items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-1.5 sm:gap-3">
             @if (IsStudioRoute)
             {
                 <MudButton Variant="Variant.Outlined"
@@ -78,7 +78,7 @@
                 </MudButton>
             }
 
-            <div class="w-4 sm:w-8" aria-hidden="true"></div>
+            <div class="w-1 sm:w-8" aria-hidden="true"></div>
 
             <MudTooltip Text="Shortcuts and help">
                 <MudIconButton Icon="@Icons.Material.Outlined.HelpOutline"
@@ -165,7 +165,7 @@
         @if (IsStudioRoute)
         {
             var sizeUnit = StudioState.CurrentProjectMode == ProjectMode.Ascii ? "chars" : "px";
-            <footer class="hidden h-7 shrink-0 items-center justify-between border-t border-[#2d2d2d] bg-[#1b1b1b] px-4 text-xs text-[#bdb8af] sm:flex">
+            <footer class="flex min-h-7 shrink-0 items-center justify-between border-t border-[#2d2d2d] bg-[#1b1b1b] px-3 py-1 text-[11px] text-[#bdb8af] sm:px-4 sm:text-xs">
                 <div class="flex items-center gap-4">
                     <span>Canvas <span class="font-mono text-[#f2efe9]">@StudioState.CanvasWidth&times;@StudioState.CanvasHeight @sizeUnit</span></span>
                     @if (StudioState.TouchUpEnabled)
